@@ -43,6 +43,12 @@ class AppStrings {
   static const confirmDeactivate =
       'تعطيل هذا الحساب؟ لن يتمكن من تسجيل الدخول.';
   static const confirmActivate = 'تفعيل هذا الحساب؟';
+  static const editUser = 'تعديل بيانات المستخدم';
+  static const userSaved = 'تم حفظ بيانات المستخدم';
+  static const userDetails = 'بيانات المستخدم';
+  static const emailLabel = 'البريد الإلكتروني';
+  static const status = 'حالة الحساب';
+  static const createdAt = 'تاريخ الإنشاء';
 
   // Instructors
   static const addInstructor = 'إضافة مدرّس';
