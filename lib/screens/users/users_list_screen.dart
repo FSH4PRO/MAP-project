@@ -93,6 +93,8 @@ class _UsersListScreenState extends State<UsersListScreen> {
             final isMe = u.id == myId;
             return Card(
               child: ListTile(
+                  onTap: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.userDetails, arguments: u.id),
                 leading: CircleAvatar(
                   child: Text(
                     u.fullName.isEmpty
