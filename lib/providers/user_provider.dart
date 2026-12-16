@@ -81,4 +81,12 @@ class UserProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<bool> update({
+    required int userId,
+    required String fullName,
+    String? email,
+  }) => _run(
+    () => _service.updateUser(userId: userId, fullName: fullName, email: email),
+  );
 }

@@ -105,12 +105,23 @@ class _UsersListScreenState extends State<UsersListScreen> {
                   '${u.username} - ${u.role.arabicLabel}'
                   '${u.isActive ? '' : ' - ${AppStrings.inactive}'}',
                 ),
-                trailing: Switch(
-                  value: u.isActive,
-                  // You cannot deactivate yourself (service enforces it too).
-                  onChanged: (isMe || provider.busy)
-                      ? null
-                      : (v) => _toggle(u, v),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: AppStrings.editUser,
+                      onPressed: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.addUser, arguments: u),
+                    ),
+                    Switch(
+                      value: u.isActive,
+                      // You cannot deactivate yourself (service enforces it too).
+                      onChanged: (isMe || provider.busy)
+                          ? null
+                          : (v) => _toggle(u, v),
+                    ),
+                  ],
                 ),
               ),
             );
