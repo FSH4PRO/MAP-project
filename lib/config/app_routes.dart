@@ -14,6 +14,7 @@ import '../screens/subjects/add_subject_screen.dart';
 import '../screens/subjects/subjects_list_screen.dart';
 import '../screens/users/add_user_screen.dart';
 import '../screens/users/users_list_screen.dart';
+import '../screens/users/user_details_screen.dart';
 import '../services/session_context.dart';
 import '../utils/app_strings.dart';
 import '../widgets/app_bar_actions.dart';
@@ -47,6 +48,7 @@ class AppRoutes {
   // Users (admin)
   static const users = '/users';
   static const addUser = '/users/add';
+  static const userDetails = '/users/details';
   // Students (Student 2)
   static const students = '/students';
   static const addStudent = '/students/add';
@@ -88,6 +90,10 @@ class AppRoutes {
     addUser: _RouteDef.requires(
       Permission.manageUsers,
       (_) => const AddUserScreen(),
+    ),
+    userDetails: _RouteDef.requires(
+      Permission.manageUsers,
+      (_) => const UserDetailsScreen(),
     ),
 
     instructors: _RouteDef.requires(
