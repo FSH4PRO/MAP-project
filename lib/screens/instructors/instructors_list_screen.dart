@@ -10,6 +10,7 @@ import '../../utils/app_strings.dart';
 import '../../utils/constants.dart';
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
+import '../../widgets/responsive_content.dart';
 
 /// FR12: list of instructors. Only roles with `manageInstructors` see the
 /// add button and can open the edit form.
@@ -90,7 +91,7 @@ class _InstructorsListScreenState extends State<InstructorsListScreen> {
               label: const Text(AppStrings.addInstructor),
             )
           : null,
-      body: body,
+      body: ResponsiveContent(child: body),
     );
   }
 }

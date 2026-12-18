@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/student.dart';
+import '../screens/lectures/add_lecture_screen.dart';
+import '../screens/lectures/lectures_list_screen.dart';
+import '../screens/sections/enrollments_screen.dart';
+import '../screens/sections/sections_list_screen.dart';
 import '../screens/auth/change_password_screen.dart';
 import '../screens/auth/first_run_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
@@ -133,19 +137,19 @@ class AppRoutes {
     ),
     sections: _RouteDef.requires(
       Permission.manageSections,
-      _placeholder(AppStrings.sections),
+      (_) => const SectionsListScreen(),
     ),
     enrollments: _RouteDef.requires(
       Permission.manageEnrollments,
-      _placeholder(AppStrings.enrollments),
+      (_) => const EnrollmentsScreen(),
     ),
     lectures: _RouteDef.requires(
       Permission.viewLectures,
-      _placeholder(AppStrings.lectures),
+      (_) => const LecturesListScreen(),
     ),
     addLecture: _RouteDef.requires(
       Permission.manageLectures,
-      _placeholder('إضافة محاضرة'),
+      (_) => const AddLectureScreen(),
     ),
     selectLecture: _RouteDef.requires(
       Permission.recordAttendance,
