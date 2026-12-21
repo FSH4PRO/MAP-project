@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/student.dart';
+import '../screens/lectures/add_lecture_screen.dart';
+import '../screens/lectures/lectures_list_screen.dart';
+import '../screens/sections/enrollments_screen.dart';
+import '../screens/sections/sections_list_screen.dart';
 import '../screens/auth/change_password_screen.dart';
 import '../screens/auth/first_run_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
@@ -14,6 +18,7 @@ import '../screens/subjects/add_subject_screen.dart';
 import '../screens/subjects/subjects_list_screen.dart';
 import '../screens/users/add_user_screen.dart';
 import '../screens/users/users_list_screen.dart';
+import '../screens/users/user_details_screen.dart';
 import '../services/session_context.dart';
 import '../utils/app_strings.dart';
 import '../widgets/app_bar_actions.dart';
@@ -47,6 +52,7 @@ class AppRoutes {
   // Users (admin)
   static const users = '/users';
   static const addUser = '/users/add';
+  static const userDetails = '/users/details';
   // Students (Student 2)
   static const students = '/students';
   static const addStudent = '/students/add';
@@ -89,6 +95,10 @@ class AppRoutes {
       Permission.manageUsers,
       (_) => const AddUserScreen(),
     ),
+    userDetails: _RouteDef.requires(
+      Permission.manageUsers,
+      (_) => const UserDetailsScreen(),
+    ),
 
     instructors: _RouteDef.requires(
       Permission.viewInstructors,
@@ -127,19 +137,19 @@ class AppRoutes {
     ),
     sections: _RouteDef.requires(
       Permission.manageSections,
-      _placeholder(AppStrings.sections),
+      (_) => const SectionsListScreen(),
     ),
     enrollments: _RouteDef.requires(
       Permission.manageEnrollments,
-      _placeholder(AppStrings.enrollments),
+      (_) => const EnrollmentsScreen(),
     ),
     lectures: _RouteDef.requires(
       Permission.viewLectures,
-      _placeholder(AppStrings.lectures),
+      (_) => const LecturesListScreen(),
     ),
     addLecture: _RouteDef.requires(
       Permission.manageLectures,
-      _placeholder('إضافة محاضرة'),
+      (_) => const AddLectureScreen(),
     ),
     selectLecture: _RouteDef.requires(
       Permission.recordAttendance,

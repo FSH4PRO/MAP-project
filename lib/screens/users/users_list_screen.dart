@@ -9,6 +9,7 @@ import '../../utils/app_strings.dart';
 import '../../utils/constants.dart';
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
+import '../../widgets/responsive_content.dart';
 
 /// Admin only (route guard + service check). Users are never deleted, only
 /// deactivated / reactivated.
@@ -52,8 +53,9 @@ class _UsersListScreenState extends State<UsersListScreen> {
     final provider = context.read<UserProvider>();
     final done = await provider.setActive(user.id!, active);
     if (!mounted || done) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(provider.error ?? '')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(provider.error ?? '')));
   }
 
   @override
@@ -93,6 +95,8 @@ class _UsersListScreenState extends State<UsersListScreen> {
             final isMe = u.id == myId;
             return Card(
               child: ListTile(
+                  onTap: () => Navigator.of(context)
+                    .pushNamed(AppRoutes.userDetails, arguments: u.id),
                 leading: CircleAvatar(
                   child: Text(
                     u.fullName.isEmpty
@@ -105,12 +109,23 @@ class _UsersListScreenState extends State<UsersListScreen> {
                   '${u.username} - ${u.role.arabicLabel}'
                   '${u.isActive ? '' : ' - ${AppStrings.inactive}'}',
                 ),
-                trailing: Switch(
-                  value: u.isActive,
-                  // You cannot deactivate yourself (service enforces it too).
-                  onChanged: (isMe || provider.busy)
-                      ? null
-                      : (v) => _toggle(u, v),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: AppStrings.editUser,
+                      onPressed: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.addUser, arguments: u),
+                    ),
+                    Switch(
+                      value: u.isActive,
+                      // You cannot deactivate yourself (service enforces it too).
+                      onChanged: (isMe || provider.busy)
+                          ? null
+                          : (v) => _toggle(u, v),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -130,7 +145,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
         icon: const Icon(Icons.person_add),
         label: const Text(AppStrings.addUser),
       ),
-      body: body,
+      body: ResponsiveContent(child: body),
     );
   }
 }

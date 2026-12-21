@@ -7,6 +7,7 @@ import '../../models/subject.dart';
 import '../../providers/subject_provider.dart';
 import '../../services/session_context.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/responsive_content.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/status_view.dart';
 
@@ -77,8 +78,9 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('تم حذف المادة')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('تم حذف المادة')));
       await _reload();
       return;
     }
@@ -86,13 +88,15 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
     final message = provider.error ?? 'تعذّر حذف المادة';
     await _reload();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openSubjectForm({Object? subject}) async {
-    await Navigator.of(context)
-        .pushNamed(AppRoutes.addSubject, arguments: subject);
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.addSubject, arguments: subject);
     if (mounted) await _reload();
   }
 
@@ -137,8 +141,7 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
               label: const Text('إضافة مادة'),
             )
           : null,
-      body: Padding(
-        padding: const EdgeInsets.all(12),
+      body: ResponsiveContent(
         child: Column(
           children: [
             SearchField(
@@ -169,46 +172,90 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, index) {
                       final subject = provider.subjects[index];
-                      return Card(
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            child: Text(
-                              subject.subjectName.isNotEmpty
-                                  ? subject.subjectName[0]
-                                  : '?',
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          final compact = constraints.maxWidth < 600;
+                          return Card(
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                child: Text(
+                                  subject.subjectName.isNotEmpty
+                                      ? subject.subjectName[0]
+                                      : '?',
+                                ),
+                              ),
+                              title: Text(subject.subjectName),
+                              subtitle: Text(
+                                '${subject.subjectCode} • ${subject.creditHours} ساعة',
+                              ),
+                              trailing: !canManage
+                                  ? null
+                                  : compact
+                                  ? PopupMenuButton<String>(
+                                      onSelected: (action) {
+                                        if (action == 'edit') {
+                                          _openSubjectForm(subject: subject);
+                                        } else if (action == 'toggle') {
+                                          _toggleSubjectActive(
+                                            subject.id!,
+                                            !subject.isActive,
+                                          );
+                                        } else if (action == 'delete') {
+                                          _deleteSubject(subject);
+                                        }
+                                      },
+                                      itemBuilder: (_) => [
+                                        const PopupMenuItem(
+                                          value: 'edit',
+                                          child: Text('تعديل'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'toggle',
+                                          child: Text(
+                                            subject.isActive
+                                                ? 'إيقاف المادة'
+                                                : 'تفعيل المادة',
+                                          ),
+                                        ),
+                                        const PopupMenuItem(
+                                          value: 'delete',
+                                          child: Text('حذف'),
+                                        ),
+                                      ],
+                                    )
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(Icons.edit_outlined),
+                                          onPressed: canManage
+                                              ? () => _openSubjectForm(
+                                                  subject: subject,
+                                                )
+                                              : null,
+                                        ),
+                                        Switch(
+                                          value: subject.isActive,
+                                          onChanged: canManage
+                                              ? (value) => _toggleSubjectActive(
+                                                  subject.id!,
+                                                  value,
+                                                )
+                                              : null,
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                          ),
+                                          onPressed: canManage
+                                              ? () => _deleteSubject(subject)
+                                              : null,
+                                        ),
+                                      ],
+                                    ),
                             ),
-                          ),
-                          title: Text(subject.subjectName),
-                          subtitle: Text(
-                            '${subject.subjectCode} • ${subject.creditHours} ساعة',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: canManage
-                                    ? () => _openSubjectForm(subject: subject)
-                                    : null,
-                              ),
-                              Switch(
-                                value: subject.isActive,
-                                onChanged: canManage
-                                    ? (value) => _toggleSubjectActive(
-                                        subject.id!,
-                                        value,
-                                      )
-                                    : null,
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: canManage
-                                    ? () => _deleteSubject(subject)
-                                    : null,
-                              ),
-                            ],
-                          ),
-                        ),
+                          );
+                        },
                       );
                     },
                   ),

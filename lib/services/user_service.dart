@@ -126,4 +126,42 @@ class UserService {
       throw DbErrors.translate(e);
     }
   }
+  /// Edits name and email only. Admin only.
+  Future<void> updateUser({
+    required int userId,
+    required String fullName,
+    String? email,
+  }) async {
+    _session.require(Permission.manageUsers);
+    final error = UserRules.fullName(fullName) ?? UserRules.email(email);
+    if (error != null) throw ValidationException(error);
+
+    final cleanEmail = UserRules.blankToNull(email);
+    try {
+      final updated = await _db.runInTransaction<User>((txn) async {
+        final current = await _users.findById(userId, executor: txn);
+        if (current == null) {
+          throw const NotFoundException('الحساب غير موجود');
+        }
+        await UserUniqueness.ensureFree(
+          _users,
+          txn,
+          username: current.username,
+          email: cleanEmail,
+          excludeUserId: userId, // keeping your own email is not a duplicate
+        );
+        await _users.updateProfile(
+          userId,
+          fullName: fullName.trim(),
+          email: cleanEmail,
+          executor: txn,
+        );
+        return (await _users.findById(userId, executor: txn))!;
+      });
+      // Editing yourself: refresh the name shown in the drawer.
+      if (userId == _session.user?.id) _session.updateUser(updated);
+    } catch (e) {
+      throw DbErrors.translate(e);
+    }
+  }
 }

@@ -5,12 +5,18 @@ import 'package:provider/provider.dart';
 import 'config/app_config.dart';
 import 'config/app_routes.dart';
 import 'database/database_helper.dart';
+import 'database/enrollment_dao.dart';
+import 'database/lecture_dao.dart';
+import 'database/section_dao.dart';
 import 'database/db_platform.dart';
 import 'database/instructor_dao.dart';
 import 'database/student_dao.dart';
 import 'database/subject_dao.dart';
 import 'database/user_dao.dart';
 import 'providers/auth_provider.dart';
+import 'providers/enrollment_provider.dart';
+import 'providers/lecture_provider.dart';
+import 'providers/section_provider.dart';
 import 'providers/instructor_provider.dart';
 import 'providers/student_provider.dart';
 import 'providers/subject_provider.dart';
@@ -18,6 +24,9 @@ import 'providers/user_provider.dart';
 import 'screens/auth/first_run_setup_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'services/auth_service.dart';
+import 'services/enrollment_service.dart';
+import 'services/lecture_service.dart';
+import 'services/section_service.dart';
 import 'services/instructor_service.dart';
 import 'services/session_context.dart';
 import 'services/student_service.dart';
@@ -38,6 +47,9 @@ Future<void> main() async{
   final instructorDao = InstructorDao(db);
   final studentDao = StudentDao(db);
   final subjectDao = SubjectDao(db);
+  final sectionDao = SectionDao(db);
+  final enrollmentDao = EnrollmentDao(db);
+  final lectureDao = LectureDao(db);
 
   final authService = AuthService(
     userDao: userDao,
@@ -62,6 +74,26 @@ Future<void> main() async{
     db: db,
     session: session,
   );
+  final sectionService = SectionService(
+    sectionDao: sectionDao,
+    subjectDao: subjectDao,
+    instructorDao: instructorDao,
+    db: db,
+    session: session,
+  );
+  final enrollmentService = EnrollmentService(
+    enrollmentDao: enrollmentDao,
+    studentDao: studentDao,
+    sectionDao: sectionDao,
+    db: db,
+    session: session,
+  );
+  final lectureService = LectureService(
+    lectureDao: lectureDao,
+    sectionDao: sectionDao,
+    db: db,
+    session: session,
+  );
 
   runApp(
     MultiProvider(
@@ -80,7 +112,12 @@ Future<void> main() async{
         ),
         ChangeNotifierProvider(create: (_) => StudentProvider(studentService)),
         ChangeNotifierProvider(create: (_) => SubjectProvider(subjectService)),
-        // TEAM: register your providers here (students, lectures, attendance).
+        ChangeNotifierProvider(create: (_) => SectionProvider(sectionService)),
+        ChangeNotifierProvider(
+          create: (_) => EnrollmentProvider(enrollmentService),
+        ),
+        ChangeNotifierProvider(create: (_) => LectureProvider(lectureService)),
+        // Student 4: register attendance/report providers here.
       ],
       child: AttendanceApp(session: session),
     ),
