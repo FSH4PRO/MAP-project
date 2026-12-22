@@ -1,22 +1,15 @@
 import 'package:flutter/material.dart';
 
-/// The single source of truth for the application's colour palette.
-///
-/// The palette is intentionally calm and low-contrast: navy is used for the
-/// main actions, teal for secondary emphasis, and semantic colours for states.
 class AppColors {
   AppColors._();
 
-  // Brand colours.
+  
   static const Color ink = Color(0xFF17324D);
   static const Color inkDark = Color(0xFF10283D);
   static const Color teal = Color(0xFF0F766E);
-
-  // Compatibility names for older files that used app_colors.dart.
   static const Color primary = ink;
   static const Color secondary = teal;
 
-  // Surfaces and borders.
   static const Color background = Color(0xFFF4F7FA);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color surfaceAlt = Color(0xFFEEF3F7);
@@ -42,10 +35,6 @@ class AppColors {
   static const Color late = warning;
 }
 
-/// Central Material 3 theme for the application.
-///
-/// The project already declares the Tajawal font in pubspec.yaml, so the theme
-/// uses it consistently for Arabic and Latin text.
 class AppTheme {
   AppTheme._();
 
