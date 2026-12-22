@@ -11,6 +11,7 @@ import '../../models/subject.dart';
 import '../../providers/instructor_provider.dart';
 import '../../providers/section_provider.dart';
 import '../../providers/subject_provider.dart';
+import '../details/section_details_screen.dart';
 import '../../services/session_context.dart';
 import '../../utils/validators.dart' as validators;
 import '../../widgets/app_text_field.dart';
@@ -152,6 +153,12 @@ class _SectionsListScreenState extends State<SectionsListScreen> {
                       final section = provider.sections[index];
                       return Card(
                         child: ListTile(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  SectionDetailsScreen(section: section),
+                            ),
+                          ),
                           leading: const CircleAvatar(
                             child: Icon(Icons.class_outlined),
                           ),
@@ -159,7 +166,8 @@ class _SectionsListScreenState extends State<SectionsListScreen> {
                           subtitle: Text(
                             '${section.subjectCode ?? ''} • ${section.semester} '
                             '• ${section.academicYear}\n'
-                            'المدرّس: ${section.instructorName ?? 'غير محدد'}',
+                            'المدرّس: ${section.instructorName ?? 'غير محدد'}\n'
+                            'الطلاب المسجّلون: ${section.enrolledCount}',
                           ),
                           isThreeLine: true,
                           trailing: canManage
@@ -214,6 +222,14 @@ class _SectionFormDialogState extends State<_SectionFormDialog> {
   int? _subjectId;
   int? _instructorId;
   String? _error;
+
+  static final List<String> _academicYearOptions = List.generate(
+    2100 - 2025 + 1,
+    (index) {
+      final startYear = 2025 + index;
+      return '$startYear-${startYear + 1}';
+    },
+  );
 
   bool get _isEdit => widget.section != null;
 
@@ -275,16 +291,21 @@ class _SectionFormDialogState extends State<_SectionFormDialog> {
     final subjects = context.watch<SubjectProvider>().subjects;
     final instructors = context.watch<InstructorProvider>().items;
     final busy = context.watch<SectionProvider>().busy;
+    final dialogWidth = (MediaQuery.sizeOf(context).width * 0.9)
+        .clamp(0.0, 600.0)
+        .toDouble();
 
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Text(_isEdit ? 'تعديل الشعبة' : 'إضافة شعبة'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
+      content: SizedBox(
+        width: dialogWidth,
         child: SingleChildScrollView(
           child: Form(
             key: _formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 DropdownButtonFormField<int>(
                   value: _subjectId,
@@ -336,21 +357,55 @@ class _SectionFormDialogState extends State<_SectionFormDialog> {
                       validators.maxLength(value, 30, 'رقم الشعبة'),
                 ),
                 const SizedBox(height: 12),
-                AppTextField(
-                  label: 'الفصل الدراسي (مثال: الأول)',
-                  controller: _semester,
-                  validator: (value) =>
-                      validators.required(value, 'الفصل الدراسي مطلوب') ??
-                      validators.maxLength(value, 30, 'الفصل الدراسي'),
+                DropdownButtonFormField<String>(
+                  value: _semester.text.isEmpty ? null : _semester.text,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'الفصل الدراسي'),
+                  items:
+                      [
+                            ...validators.semesterOptions,
+                            // Keep an old free-text value selectable while editing.
+                            if (_semester.text.isNotEmpty &&
+                                !validators.semesterOptions.contains(
+                                  _semester.text,
+                                ))
+                              _semester.text,
+                          ]
+                          .map(
+                            (value) => DropdownMenuItem<String>(
+                              value: value,
+                              child: Text(value),
+                            ),
+                          )
+                          .toList(),
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => _semester.text = value ?? ''),
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? 'اختر الفصل الدراسي'
+                      : null,
                 ),
                 const SizedBox(height: 12),
-                AppTextField(
-                  label: 'العام الأكاديمي (مثال: 2026-2027)',
-                  controller: _year,
-                  validator: (value) =>
-                      validators.required(value, 'العام الأكاديمي مطلوب') ??
-                      validators.maxLength(value, 20, 'العام الأكاديمي'),
-                  ltr: true,
+                DropdownButtonFormField<String>(
+                  initialValue: _academicYearOptions.contains(_year.text)
+                      ? _year.text
+                      : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'العام الأكاديمي',
+                  ),
+                  items: _academicYearOptions
+                      .map(
+                        (year) => DropdownMenuItem<String>(
+                          value: year,
+                          child: Text(year),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => _year.text = value ?? ''),
+                  validator: validators.academicYear,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),

@@ -13,7 +13,10 @@ class SectionDao {
     SELECT s.id, s.subject_id, s.instructor_id, s.section_number,
            s.semester, s.academic_year,
            sub.subject_code, sub.subject_name,
-           u.full_name AS instructor_name
+           u.full_name AS instructor_name,
+           (SELECT COUNT(*) FROM enrollments e
+            WHERE e.section_id = s.id AND e.status = 'active')
+             AS enrolled_count
     FROM sections s
     JOIN subjects sub ON sub.id = s.subject_id
     JOIN instructors i ON i.id = s.instructor_id
@@ -44,6 +47,15 @@ class SectionDao {
       );
       return haystack.contains(needle);
     }).toList();
+  }
+
+  /// Total number of sections (dashboard).
+  Future<int> count({DatabaseExecutor? executor}) async {
+    final db = await _db(executor);
+    return Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM sections'),
+        ) ??
+        0;
   }
 
   Future<Section?> findById(int id, {DatabaseExecutor? executor}) async {

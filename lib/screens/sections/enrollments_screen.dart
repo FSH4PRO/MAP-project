@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/app_routes.dart';
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
 
@@ -10,7 +11,9 @@ import '../../models/student.dart';
 import '../../providers/enrollment_provider.dart';
 import '../../providers/section_provider.dart';
 import '../../providers/student_provider.dart';
+import '../../utils/arabic_text.dart';
 import '../../widgets/confirmation_dialog.dart';
+import '../../widgets/search_field.dart';
 import '../../widgets/status_view.dart';
 
 class EnrollmentsScreen extends StatefulWidget {
@@ -21,9 +24,17 @@ class EnrollmentsScreen extends StatefulWidget {
 }
 
 class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
   int? _selectedSectionId;
   bool _initialLoading = true;
   String? _initialError;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -36,7 +47,7 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
       await context.read<SectionProvider>().load();
       final sectionError = context.read<SectionProvider>().error;
       if (sectionError != null) throw StateError(sectionError);
-      await context.read<StudentProvider>().load(includeInactive: false);
+      await context.read<StudentProvider>().load(includeInactive: true);
       final studentError = context.read<StudentProvider>().error;
       if (studentError != null) throw StateError(studentError);
       if (!mounted) return;
@@ -58,7 +69,11 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
 
   Future<void> _selectSection(int? sectionId) async {
     if (sectionId == null) return;
-    setState(() => _selectedSectionId = sectionId);
+    setState(() {
+      _selectedSectionId = sectionId;
+      _searchController.clear();
+      _query = '';
+    });
     await context.read<EnrollmentProvider>().loadForSection(sectionId);
   }
 
@@ -130,10 +145,45 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
     );
   }
 
+  Future<void> _openStudentDetails(Enrollment enrollment) async {
+    final students = context.read<StudentProvider>().students;
+    Student? student;
+    for (final item in students) {
+      if (item.id == enrollment.studentId) {
+        student = item;
+        break;
+      }
+    }
+
+    if (student == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر العثور على بيانات الطالب')),
+      );
+      return;
+    }
+
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.studentDetails, arguments: student);
+  }
+
   @override
   Widget build(BuildContext context) {
     final sections = context.watch<SectionProvider>().sections;
     final provider = context.watch<EnrollmentProvider>();
+
+    final needle = normalizeArabic(_query);
+    final visibleItems = needle.isEmpty
+        ? provider.items
+        : provider.items
+              .where(
+                (e) => normalizeArabic(
+                  '${e.studentName ?? ''} ${e.studentNumber ?? ''}',
+                ).contains(needle),
+              )
+              .toList();
+    final activeCount = provider.items.where((e) => e.isActive).length;
+    final withdrawnCount = provider.items.length - activeCount;
 
     final status = _initialLoading || provider.loading && provider.items.isEmpty
         ? LoadStatus.loading
@@ -203,6 +253,29 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
                             .toList(),
                         onChanged: _initialLoading ? null : _selectSection,
                       ),
+                      if (_selectedSectionId != null) ...[
+                        const SizedBox(height: 12),
+                        SearchField(
+                          controller: _searchController,
+                          hintText: 'بحث باسم الطالب أو رقمه الجامعي',
+                          onSearch: (value) => setState(() => _query = value),
+                        ),
+                        if (provider.items.isNotEmpty)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                needle.isEmpty
+                                    ? 'مسجّل: $activeCount • منسحب: $withdrawnCount'
+                                    : visibleItems.isEmpty
+                                    ? 'لا توجد نتائج مطابقة'
+                                    : 'نتائج البحث: ${visibleItems.length}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ),
+                      ],
                       const SizedBox(height: 12),
                       Expanded(
                         child: StatusView(
@@ -217,11 +290,11 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
                                 provider.loadForSection(_selectedSectionId!),
                             child: ListView.separated(
                               padding: const EdgeInsets.only(bottom: 80),
-                              itemCount: provider.items.length,
+                              itemCount: visibleItems.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(height: 8),
                               itemBuilder: (_, index) {
-                                final enrollment = provider.items[index];
+                                final enrollment = visibleItems[index];
                                 final studentName =
                                     enrollment.studentName ?? 'طالب';
                                 final studentNumber =
@@ -250,89 +323,95 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
                                 );
 
                                 return Card(
-                                  child: LayoutBuilder(
-                                    builder: (context, cardConstraints) {
-                                      final compact =
-                                          cardConstraints.maxWidth < 480;
-                                      final studentDetails = Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            studentName,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.titleMedium,
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () =>
+                                        _openStudentDetails(enrollment),
+                                    child: LayoutBuilder(
+                                      builder: (context, cardConstraints) {
+                                        final compact =
+                                            cardConstraints.maxWidth < 480;
+                                        final studentDetails = Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              studentName,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.titleMedium,
+                                            ),
+                                            Text(
+                                              '$studentNumber\n'
+                                              'تاريخ التسجيل: $enrollmentDate',
+                                              maxLines: compact ? 3 : 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        );
+                                        final studentAvatar = CircleAvatar(
+                                          child: Text(
+                                            studentName.isEmpty
+                                                ? '?'
+                                                : studentName[0],
                                           ),
-                                          Text(
-                                            '$studentNumber\n'
-                                            'تاريخ التسجيل: $enrollmentDate',
-                                            maxLines: compact ? 3 : 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      );
-                                      final studentAvatar = CircleAvatar(
-                                        child: Text(
-                                          studentName.isEmpty
-                                              ? '?'
-                                              : studentName[0],
-                                        ),
-                                      );
+                                        );
 
-                                      if (compact) {
-                                        return Padding(
-                                          padding: const EdgeInsets.all(12),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  studentAvatar,
-                                                  const SizedBox(width: 12),
-                                                  Expanded(
-                                                    child: studentDetails,
-                                                  ),
-                                                ],
-                                              ),
-                                              Align(
-                                                alignment: AlignmentDirectional
-                                                    .centerEnd,
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
+                                        if (compact) {
+                                          return Padding(
+                                            padding: const EdgeInsets.all(12),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                Row(
                                                   children: [
-                                                    statusChip,
-                                                    toggleButton,
+                                                    studentAvatar,
+                                                    const SizedBox(width: 12),
+                                                    Expanded(
+                                                      child: studentDetails,
+                                                    ),
                                                   ],
                                                 ),
+                                                Align(
+                                                  alignment:
+                                                      AlignmentDirectional
+                                                          .centerEnd,
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      statusChip,
+                                                      toggleButton,
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }
+
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                start: 16,
+                                                end: 8,
                                               ),
+                                          child: Row(
+                                            children: [
+                                              studentAvatar,
+                                              const SizedBox(width: 16),
+                                              Expanded(child: studentDetails),
+                                              const SizedBox(width: 12),
+                                              statusChip,
+                                              toggleButton,
                                             ],
                                           ),
                                         );
-                                      }
-
-                                      return Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                              start: 16,
-                                              end: 8,
-                                            ),
-                                        child: Row(
-                                          children: [
-                                            studentAvatar,
-                                            const SizedBox(width: 16),
-                                            Expanded(child: studentDetails),
-                                            const SizedBox(width: 12),
-                                            statusChip,
-                                            toggleButton,
-                                          ],
-                                        ),
-                                      );
-                                    },
+                                      },
+                                    ),
                                   ),
                                 );
                               },

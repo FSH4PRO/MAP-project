@@ -5,6 +5,7 @@ import '../../models/lecture.dart';
 import '../../models/section.dart';
 import '../../providers/lecture_provider.dart';
 import '../../providers/section_provider.dart';
+import '../../utils/date_helpers.dart';
 import '../../utils/validators.dart' as validators;
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
@@ -66,14 +67,10 @@ class _AddLectureScreenState extends State<AddLectureScreen> {
     super.dispose();
   }
 
-  String _formatDate(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
+  String _formatDate(DateTime date) => DateHelpers.formatDate(date);
 
   String _formatTime(TimeOfDay time) =>
-      '${time.hour.toString().padLeft(2, '0')}:'
-      '${time.minute.toString().padLeft(2, '0')}';
+      DateHelpers.formatTime(time.hour, time.minute);
 
   Future<void> _selectDate() async {
     final initial = DateTime.tryParse(_date.text) ?? DateTime.now();

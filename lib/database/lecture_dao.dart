@@ -27,13 +27,35 @@ class LectureDao {
   Future<List<Lecture>> findAll({
     String? query,
     int? instructorId,
+    int? subjectId,
+    String? dateFrom,
+    String? dateTo,
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final where = instructorId == null ? '' : 'WHERE sec.instructor_id = ?';
+    final conditions = <String>[];
+    final args = <Object?>[];
+    if (instructorId != null) {
+      conditions.add('sec.instructor_id = ?');
+      args.add(instructorId);
+    }
+    if (subjectId != null) {
+      conditions.add('sec.subject_id = ?');
+      args.add(subjectId);
+    }
+    if (dateFrom != null) {
+      conditions.add('l.lecture_date >= ?');
+      args.add(dateFrom);
+    }
+    if (dateTo != null) {
+      conditions.add('l.lecture_date <= ?');
+      args.add(dateTo);
+    }
+    final where =
+        conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
     final rows = await db.rawQuery(
       '$_select $where ORDER BY l.lecture_date, l.start_time, l.id',
-      instructorId == null ? const [] : [instructorId],
+      args,
     );
     final lectures = rows.map(Lecture.fromMap).toList();
     final needle = normalizeArabic(query?.trim() ?? '');
@@ -47,6 +69,70 @@ class LectureDao {
       );
       return haystack.contains(needle);
     }).toList();
+  }
+
+  /// Number of non-cancelled lectures on [date] (dashboard: today's lectures).
+  Future<int> countByDate(
+    String date, {
+    int? instructorId,
+    DatabaseExecutor? executor,
+  }) async {
+    final db = await _db(executor);
+    final instructorFilter =
+        instructorId == null ? '' : 'AND sec.instructor_id = ?';
+    final rows = await db.rawQuery(
+      '''
+      SELECT COUNT(*)
+      FROM lectures l
+      JOIN sections sec ON sec.id = l.section_id
+      WHERE l.lecture_date = ? AND l.status <> 'cancelled' $instructorFilter
+      ''',
+      [date, if (instructorId != null) instructorId],
+    );
+    return Sqflite.firstIntValue(rows) ?? 0;
+  }
+
+  /// Subjects that have lectures (options of the subject filter).
+  Future<List<FilterOption>> findFilterSubjects({
+    int? instructorId,
+    DatabaseExecutor? executor,
+  }) async {
+    final db = await _db(executor);
+    final where = instructorId == null ? '' : 'WHERE sec.instructor_id = ?';
+    final rows = await db.rawQuery(
+      '''
+      SELECT DISTINCT sub.id AS id, sub.subject_name AS label
+      FROM lectures l
+      JOIN sections sec ON sec.id = l.section_id
+      JOIN subjects sub ON sub.id = sec.subject_id
+      $where
+      ORDER BY sub.subject_name COLLATE NOCASE
+      ''',
+      instructorId == null ? const [] : [instructorId],
+    );
+    return rows
+        .map((row) => FilterOption(row['id'] as int, row['label'] as String))
+        .toList();
+  }
+
+  /// Instructors that have lectures (options of the instructor filter).
+  Future<List<FilterOption>> findFilterInstructors({
+    DatabaseExecutor? executor,
+  }) async {
+    final db = await _db(executor);
+    final rows = await db.rawQuery(
+      '''
+      SELECT DISTINCT i.id AS id, u.full_name AS label
+      FROM lectures l
+      JOIN sections sec ON sec.id = l.section_id
+      JOIN instructors i ON i.id = sec.instructor_id
+      JOIN users u ON u.id = i.user_id
+      ORDER BY u.full_name COLLATE NOCASE
+      ''',
+    );
+    return rows
+        .map((row) => FilterOption(row['id'] as int, row['label'] as String))
+        .toList();
   }
 
   Future<List<Lecture>> findForSection(
