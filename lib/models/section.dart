@@ -10,6 +10,7 @@ class Section {
     this.subjectCode,
     this.subjectName,
     this.instructorName,
+    this.enrolledCount = 0,
   });
 
   final int? id;
@@ -24,6 +25,9 @@ class Section {
   final String? subjectName;
   final String? instructorName;
 
+  /// Number of active enrollments (computed by SectionDao, not stored).
+  final int enrolledCount;
+
   factory Section.fromMap(Map<String, Object?> map) => Section(
         id: map['id'] as int?,
         subjectId: map['subject_id'] as int,
@@ -34,6 +38,7 @@ class Section {
         subjectCode: map['subject_code'] as String?,
         subjectName: map['subject_name'] as String?,
         instructorName: map['instructor_name'] as String?,
+        enrolledCount: (map['enrolled_count'] as int?) ?? 0,
       );
 
   /// Only database columns are written. Joined labels are read-only.
@@ -64,6 +69,7 @@ class Section {
         subjectCode: subjectCode,
         subjectName: subjectName,
         instructorName: instructorName,
+        enrolledCount: enrolledCount,
       );
 
   String get displayName =>

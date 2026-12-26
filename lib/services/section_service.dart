@@ -40,6 +40,16 @@ class SectionService {
     }
   }
 
+  /// Dashboard (FR36): total number of sections.
+  Future<int> countSections() async {
+    _session.require(Permission.viewDashboard);
+    try {
+      return await _sections.count();
+    } catch (e) {
+      throw DbErrors.translate(e);
+    }
+  }
+
   Future<Section> createSection({
     required int subjectId,
     required int instructorId,
@@ -96,18 +106,20 @@ class SectionService {
     required String academicYear,
   }) async {
     _session.require(Permission.manageSections);
+
+    final current = await _sections.findById(id);
+    if (current == null) {
+      throw const NotFoundException('الشعبة غير موجودة');
+    }
     _validate(
       subjectId: subjectId,
       instructorId: instructorId,
       sectionNumber: sectionNumber,
       semester: semester,
       academicYear: academicYear,
+      currentSemester: current.semester,
+      currentAcademicYear: current.academicYear,
     );
-
-    final current = await _sections.findById(id);
-    if (current == null) {
-      throw const NotFoundException('الشعبة غير موجودة');
-    }
 
     final updated = Section(
       id: id,
@@ -179,16 +191,23 @@ class SectionService {
     required String sectionNumber,
     required String semester,
     required String academicYear,
+    String? currentSemester,
+    String? currentAcademicYear,
   }) {
+    // Values already stored (old data) stay editable when left unchanged.
+    final semesterError = semester.trim() == currentSemester
+        ? null
+        : validators.semester(semester);
+    final yearError = academicYear.trim() == currentAcademicYear
+        ? null
+        : validators.academicYear(academicYear);
     final error =
         validators.positiveInt(subjectId, 'المادة') ??
         validators.positiveInt(instructorId, 'المدرّس') ??
         validators.required(sectionNumber, 'رقم الشعبة مطلوب') ??
         validators.maxLength(sectionNumber, 30, 'رقم الشعبة') ??
-        validators.required(semester, 'الفصل الدراسي مطلوب') ??
-        validators.maxLength(semester, 30, 'الفصل الدراسي') ??
-        validators.required(academicYear, 'العام الأكاديمي مطلوب') ??
-        validators.maxLength(academicYear, 20, 'العام الأكاديمي');
+        semesterError ??
+        yearError;
     if (error != null) throw ValidationException(error);
   }
 

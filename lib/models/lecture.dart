@@ -90,3 +90,22 @@ class Lecture {
         instructorName: instructorName,
       );
 }
+
+/// One choice in a filter drop-down (a subject or an instructor).
+class FilterOption {
+  const FilterOption(this.id, this.label);
+
+  final int id;
+  final String label;
+}
+
+/// Choices offered by the lectures screen filters (FR19).
+class LectureFilterOptions {
+  const LectureFilterOptions({
+    this.subjects = const [],
+    this.instructors = const [],
+  });
+
+  final List<FilterOption> subjects;
+  final List<FilterOption> instructors;
+}
