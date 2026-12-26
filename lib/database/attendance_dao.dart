@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/attendance.dart';
 import '../models/student.dart';
+import 'attendance_eligibility.dart';
 import 'database_helper.dart';
 
 class LectureSectionInfo {
@@ -156,6 +157,7 @@ class AttendanceDao {
 
     if (filter.lectureId != null) add('a.lecture_id = ?', filter.lectureId);
     if (filter.studentId != null) add('a.student_id = ?', filter.studentId);
+    if (filter.subjectId != null) add('s.subject_id = ?', filter.subjectId);
     if (filter.sectionId != null) add('l.section_id = ?', filter.sectionId);
     if (filter.status != null) add('a.attendance_status = ?', filter.status);
     if (filter.fromDate != null) add('l.lecture_date >= ?', filter.fromDate);
@@ -177,31 +179,63 @@ class AttendanceDao {
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final clauses = <String>[];
+    final clauses = <String>[eligibleLecturePredicate];
     final args = <Object?>[];
+    final expectedArgs = <Object?>[];
+    final statusArgs = <Object?>[];
     void add(String clause, Object? value) {
       clauses.add(clause);
       args.add(value);
     }
 
-    if (filter.lectureId != null) add('a.lecture_id = ?', filter.lectureId);
-    if (filter.studentId != null) add('a.student_id = ?', filter.studentId);
+    if (filter.lectureId != null) add('l.id = ?', filter.lectureId);
+    if (filter.subjectId != null) add('s.subject_id = ?', filter.subjectId);
     if (filter.sectionId != null) add('l.section_id = ?', filter.sectionId);
-    if (filter.status != null) add('a.attendance_status = ?', filter.status);
     if (filter.fromDate != null) add('l.lecture_date >= ?', filter.fromDate);
     if (filter.toDate != null) add('l.lecture_date <= ?', filter.toDate);
     if (instructorId != null) add('s.instructor_id = ?', instructorId);
-    final rows = await db.rawQuery('''
-      SELECT COUNT(*) AS total,
+
+    final studentClause = filter.studentId == null
+        ? ''
+        : 'WHERE e.student_id = ?';
+    if (filter.studentId != null) expectedArgs.add(filter.studentId);
+    final statusClause = filter.status == null
+        ? ''
+        : 'AND a.attendance_status = ?';
+    if (filter.status != null) statusArgs.add(filter.status);
+
+    final rows = await db.rawQuery(
+      '''
+      WITH eligible_lectures AS (
+        SELECT l.id AS lecture_id, l.section_id
+        FROM lectures l
+        JOIN sections s ON s.id = l.section_id
+        WHERE ${clauses.join(' AND ')}
+      ), expected AS (
+        SELECT el.lecture_id, e.student_id
+        FROM eligible_lectures el
+        JOIN enrollments e ON e.section_id = el.section_id AND e.status = 'active'
+        $studentClause
+      )
+      SELECT COUNT(ex.lecture_id) AS expected_sessions,
+        COUNT(a.id) AS total,
         COALESCE(SUM(CASE WHEN a.attendance_status = 'present' THEN 1 ELSE 0 END), 0) AS present,
         COALESCE(SUM(CASE WHEN a.attendance_status = 'absent' THEN 1 ELSE 0 END), 0) AS absent,
         COALESCE(SUM(CASE WHEN a.attendance_status = 'late' THEN 1 ELSE 0 END), 0) AS late,
-        COALESCE(SUM(CASE WHEN a.attendance_status = 'excused' THEN 1 ELSE 0 END), 0) AS excused
-      FROM attendance a
-      JOIN lectures l ON l.id = a.lecture_id
-      JOIN sections s ON s.id = l.section_id
-      ${clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}'}
-      ''', args);
+        COALESCE(SUM(CASE WHEN a.attendance_status = 'excused' THEN 1 ELSE 0 END), 0) AS excused,
+        COALESCE(SUM(CASE
+          WHEN all_statuses.attendance_status IN ('present', 'late') THEN 1
+          ELSE 0
+        END), 0) AS attended_sessions
+      FROM expected ex
+      LEFT JOIN attendance a ON a.lecture_id = ex.lecture_id
+        AND a.student_id = ex.student_id
+        $statusClause
+      LEFT JOIN attendance all_statuses ON all_statuses.lecture_id = ex.lecture_id
+        AND all_statuses.student_id = ex.student_id
+      ''',
+      [...args, ...expectedArgs, ...statusArgs],
+    );
     return AttendanceStatistics.fromMap(rows.single);
   }
 

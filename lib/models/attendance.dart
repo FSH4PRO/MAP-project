@@ -67,6 +67,7 @@ class AttendanceFilter {
   const AttendanceFilter({
     this.lectureId,
     this.studentId,
+    this.subjectId,
     this.sectionId,
     this.status,
     this.fromDate,
@@ -75,6 +76,7 @@ class AttendanceFilter {
 
   final int? lectureId;
   final int? studentId;
+  final int? subjectId;
   final int? sectionId;
   final String? status;
 
@@ -88,26 +90,34 @@ class AttendanceFilter {
 class AttendanceStatistics {
   const AttendanceStatistics({
     required this.total,
+    required this.expectedSessions,
     required this.present,
     required this.absent,
     required this.late,
     required this.excused,
+    required this.attendedSessions,
   });
 
   final int total;
+  final int expectedSessions;
   final int present;
   final int absent;
   final int late;
   final int excused;
+  final int attendedSessions;
 
-  double get attendanceRate => total == 0 ? 0 : (present + late) / total;
+  double get attendanceRate => expectedSessions == 0
+      ? 0
+      : attendedSessions / expectedSessions;
 
   factory AttendanceStatistics.fromMap(Map<String, Object?> map) =>
       AttendanceStatistics(
         total: map['total'] as int? ?? 0,
+        expectedSessions: map['expected_sessions'] as int? ?? 0,
         present: map['present'] as int? ?? 0,
         absent: map['absent'] as int? ?? 0,
         late: map['late'] as int? ?? 0,
         excused: map['excused'] as int? ?? 0,
+        attendedSessions: map['attended_sessions'] as int? ?? 0,
       );
 }

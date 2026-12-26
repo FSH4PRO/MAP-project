@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../models/attendance_report.dart';
+import 'attendance_eligibility.dart';
 import 'database_helper.dart';
 
 /// SQL aggregation and filter-option queries for attendance reports.
@@ -16,7 +17,7 @@ class ReportDao {
     int? scopedInstructorId,
   }) async {
     final isStudentReport = group == AttendanceReportGroup.student;
-    final clauses = <String>["l.status <> 'cancelled'"];
+    final clauses = <String>[eligibleLecturePredicate];
     final args = <Object?>[];
     void add(String clause, Object? value) {
       clauses.add(clause);
@@ -68,7 +69,7 @@ class ReportDao {
       ),
     };
     final absentStatusColumn = isStudentReport
-        ? 'absence.attendance_status'
+        ? 'rate_attendance.attendance_status'
         : 'a.attendance_status';
     final orderBy = isStudentReport
         ? 'absent_count DESC, group_label COLLATE NOCASE ASC, group_id ASC'
@@ -104,16 +105,21 @@ class ReportDao {
              COALESCE(SUM(CASE WHEN a.attendance_status = 'present' THEN 1 ELSE 0 END), 0) AS present_count,
              COALESCE(SUM(CASE WHEN $absentStatusColumn = 'absent' THEN 1 ELSE 0 END), 0) AS absent_count,
              COALESCE(SUM(CASE WHEN a.attendance_status = 'late' THEN 1 ELSE 0 END), 0) AS late_count,
-             COALESCE(SUM(CASE WHEN a.attendance_status = 'excused' THEN 1 ELSE 0 END), 0) AS excused_count
+             COALESCE(SUM(CASE WHEN a.attendance_status = 'excused' THEN 1 ELSE 0 END), 0) AS excused_count,
+             COALESCE(SUM(CASE
+               WHEN rate_attendance.attendance_status IN ('present', 'late') THEN 1
+               ELSE 0
+             END), 0) AS attended_sessions,
+             COALESCE(SUM(CASE
+               WHEN rate_attendance.attendance_status = 'absent' THEN 1
+               ELSE 0
+             END), 0) AS absence_sessions
       FROM expected ex
       LEFT JOIN attendance a ON a.lecture_id = ex.lecture_id
         AND a.student_id = ex.student_id
         ${filter.status == null ? '' : 'AND a.attendance_status = ?'}
-      ${isStudentReport ? '''
-      LEFT JOIN attendance absence ON absence.lecture_id = ex.lecture_id
-        AND absence.student_id = ex.student_id
-        AND absence.attendance_status = 'absent'
-      ''' : ''}
+      LEFT JOIN attendance rate_attendance ON rate_attendance.lecture_id = ex.lecture_id
+        AND rate_attendance.student_id = ex.student_id
       GROUP BY $groupBy
       ORDER BY $orderBy
       ''',

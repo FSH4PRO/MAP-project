@@ -9,6 +9,11 @@ import 'package:final_project/services/session_context.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+String _dateOnly(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
 void main() {
   late DatabaseHelper db;
   late int adminUserId;
@@ -18,6 +23,8 @@ void main() {
   late int firstLectureId;
   late int cancelledLectureId;
   late int secondLectureId;
+  late int firstStudentId;
+  late String pastLectureDate;
 
   setUpAll(() {
     sqfliteFfiInit();
@@ -27,6 +34,9 @@ void main() {
   setUp(() async {
     db = DatabaseHelper.forTesting();
     final raw = await db.database;
+    pastLectureDate = _dateOnly(
+      DateTime.now().toLocal().subtract(const Duration(days: 2)),
+    );
     Future<int> addUser(String name, UserRole role) => raw.insert('users', {
       'username': name.toLowerCase().replaceAll(' ', '-'),
       'password_hash': 'hash',
@@ -74,7 +84,7 @@ void main() {
     Future<int> addLecture(
       int sectionId,
       String date, {
-      String status = 'scheduled',
+      String status = 'completed',
     }) => raw.insert('lectures', {
       'section_id': sectionId,
       'lecture_date': date,
@@ -83,13 +93,13 @@ void main() {
       'status': status,
     });
 
-    firstLectureId = await addLecture(firstSectionId, '2026-11-02');
+    firstLectureId = await addLecture(firstSectionId, pastLectureDate);
     cancelledLectureId = await addLecture(
       firstSectionId,
-      '2026-11-03',
+      pastLectureDate,
       status: 'cancelled',
     );
-    secondLectureId = await addLecture(secondSection, '2026-11-04');
+    secondLectureId = await addLecture(secondSection, pastLectureDate);
     final firstStudent = await raw.insert('students', {
       'student_number': 'D-1',
       'full_name': 'Dashboard Student One',
@@ -98,6 +108,7 @@ void main() {
       'student_number': 'D-2',
       'full_name': 'Dashboard Student Two',
     });
+    firstStudentId = firstStudent;
     await raw.insert('enrollments', {
       'student_id': firstStudent,
       'section_id': firstSectionId,
@@ -182,6 +193,47 @@ void main() {
     expect(snapshot.attendance!.attendancePercentage, 100);
     expect(snapshot.recentAttendance, hasLength(1));
   });
+
+  test(
+    'dashboard includes past scheduled sessions without attendance',
+    () async {
+      final raw = await db.database;
+      final futureDate = _dateOnly(
+        DateTime.now().toLocal().add(const Duration(days: 2)),
+      );
+      final futureLecture = await raw.insert('lectures', {
+        'section_id': firstSectionId,
+        'lecture_date': futureDate,
+        'start_time': '09:00',
+        'end_time': '10:00',
+        'status': 'completed',
+      });
+      await raw.insert('lectures', {
+        'section_id': firstSectionId,
+        'lecture_date': pastLectureDate,
+        'start_time': '09:00',
+        'end_time': '10:00',
+        'status': 'scheduled',
+      });
+      await raw.insert('attendance', {
+        'lecture_id': futureLecture,
+        'student_id': firstStudentId,
+        'attendance_status': 'present',
+      });
+      final snapshot = await serviceFor(UserRole.admin).loadDashboard();
+
+      expect(snapshot.attendance!.expectedSessions, 3);
+      expect(snapshot.attendance!.totalRecords, 2);
+      expect(snapshot.attendance!.absent, 1);
+      expect(
+        snapshot.attendance!.attendancePercentage,
+        closeTo(100 / 3, 0.001),
+      );
+      expect(snapshot.trends.single.expectedSessions, 3);
+      expect(snapshot.trends.single.attendedSessions, 1);
+      expect(snapshot.trends.single.percentage, closeTo(100 / 3, 0.001));
+    },
+  );
 
   test('supervisor sees only metrics allowed by the role matrix', () async {
     final snapshot = await serviceFor(UserRole.supervisor).loadDashboard();

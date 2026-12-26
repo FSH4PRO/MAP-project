@@ -378,7 +378,12 @@ class AttendanceService {
   }
 
   void _validateFilter(AttendanceFilter filter) {
-    for (final id in [filter.lectureId, filter.studentId, filter.sectionId]) {
+    for (final id in [
+      filter.lectureId,
+      filter.studentId,
+      filter.subjectId,
+      filter.sectionId,
+    ]) {
       if (id != null && id <= 0) {
         throw const ValidationException(
           'Ù…Ø¹Ø±Ù‘Ù Ø§Ù„ØªØµÙÙŠØ© ØºÙŠØ± ØµØ§Ù„Ø­',

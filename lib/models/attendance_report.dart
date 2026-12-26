@@ -39,12 +39,14 @@ class AttendanceReportRow {
     required this.absent,
     required this.late,
     required this.excused,
+    required this.attendedSessions,
+    required this.absenceSessions,
   });
 
   final int id;
   final String label;
 
-  /// Active enrollment × non-cancelled lecture pairs in this row's scope.
+  /// Active enrollment × eligible lecture pairs in this row's scope.
   final int expectedSessions;
 
   /// Matching attendance rows; unmarked expected sessions are not records.
@@ -53,14 +55,16 @@ class AttendanceReportRow {
   final int absent;
   final int late;
   final int excused;
+  final int attendedSessions;
+  final int absenceSessions;
 
-  /// Present + late divided by expected sessions.
+  /// Present + late divided by eligible expected sessions.
   double get attendancePercentage =>
-      expectedSessions == 0 ? 0 : (present + late) * 100 / expectedSessions;
+      expectedSessions == 0 ? 0 : attendedSessions * 100 / expectedSessions;
 
-  /// Absent divided by expected sessions.
+  /// Absent divided by eligible expected sessions.
   double get absencePercentage =>
-      expectedSessions == 0 ? 0 : absent * 100 / expectedSessions;
+      expectedSessions == 0 ? 0 : absenceSessions * 100 / expectedSessions;
 
   factory AttendanceReportRow.fromMap(Map<String, Object?> map) =>
       AttendanceReportRow(
@@ -72,6 +76,8 @@ class AttendanceReportRow {
         absent: map['absent_count'] as int? ?? 0,
         late: map['late_count'] as int? ?? 0,
         excused: map['excused_count'] as int? ?? 0,
+        attendedSessions: map['attended_sessions'] as int? ?? 0,
+        absenceSessions: map['absence_sessions'] as int? ?? 0,
       );
 }
 
@@ -88,12 +94,17 @@ class AttendanceReport {
   int get absent => rows.fold(0, (sum, row) => sum + row.absent);
   int get late => rows.fold(0, (sum, row) => sum + row.late);
   int get excused => rows.fold(0, (sum, row) => sum + row.excused);
+  int get totalAttendedSessions =>
+      rows.fold(0, (sum, row) => sum + row.attendedSessions);
+  int get totalAbsenceSessions =>
+      rows.fold(0, (sum, row) => sum + row.absenceSessions);
 
   double get attendancePercentage => totalExpectedSessions == 0
       ? 0
-      : (present + late) * 100 / totalExpectedSessions;
-  double get absencePercentage =>
-      totalExpectedSessions == 0 ? 0 : absent * 100 / totalExpectedSessions;
+      : totalAttendedSessions * 100 / totalExpectedSessions;
+  double get absencePercentage => totalExpectedSessions == 0
+      ? 0
+      : totalAbsenceSessions * 100 / totalExpectedSessions;
 }
 
 class ReportOption {

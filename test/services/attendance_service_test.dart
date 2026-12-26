@@ -13,9 +13,15 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 enum _Instructor { first, second }
 
+String _dateOnly(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
 class _AttendanceFixture {
   _AttendanceFixture({
     required this.db,
+    required this.lectureDate,
     required this.roleUserIds,
     required this.secondInstructorUserId,
     required this.firstInstructorId,
@@ -33,6 +39,7 @@ class _AttendanceFixture {
        studentDao = StudentDao(db);
 
   final DatabaseHelper db;
+  final String lectureDate;
   final AttendanceDao attendanceDao;
   final StudentDao studentDao;
   final Map<UserRole, int> roleUserIds;
@@ -107,14 +114,18 @@ class _AttendanceFixture {
       'semester': 'Fall',
       'academic_year': '2026-2027',
     });
+    final lectureDate = _dateOnly(
+      DateTime.now().toLocal().subtract(const Duration(days: 2)),
+    );
 
     Future<int> insertLecture(int sectionId, String topic) =>
         raw.insert('lectures', {
           'section_id': sectionId,
-          'lecture_date': '2026-11-17',
+          'lecture_date': lectureDate,
           'start_time': '09:00',
           'end_time': '10:00',
           'topic': topic,
+          'status': 'completed',
         });
 
     final firstLectureId = await insertLecture(firstSectionId, 'First lecture');
@@ -174,6 +185,7 @@ class _AttendanceFixture {
 
     return _AttendanceFixture(
       db: db,
+      lectureDate: lectureDate,
       roleUserIds: {
         UserRole.admin: adminUserId,
         UserRole.registrar: registrarUserId,
@@ -531,8 +543,8 @@ void main() {
       final filtered = await service.getAttendanceHistory(
         filter: AttendanceFilter(
           sectionId: fixture.firstSectionId,
-          fromDate: '2026-11-17',
-          toDate: '2026-11-17',
+          fromDate: fixture.lectureDate,
+          toDate: fixture.lectureDate,
         ),
       );
       expect(filtered, hasLength(2));
@@ -540,9 +552,10 @@ void main() {
         filter: AttendanceFilter(sectionId: fixture.firstSectionId),
       );
       expect(statistics.total, 2);
+      expect(statistics.expectedSessions, 8);
       expect(statistics.present, 1);
       expect(statistics.late, 1);
-      expect(statistics.attendanceRate, 1);
+      expect(statistics.attendanceRate, 0.25);
     });
 
     test(

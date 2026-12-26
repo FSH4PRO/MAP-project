@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/dashboard.dart';
 import '../models/lecture.dart';
+import 'attendance_eligibility.dart';
 import 'database_helper.dart';
 
 /// Batched dashboard reads. No business or permission policy lives in this DAO.
@@ -130,7 +131,7 @@ class DashboardDao {
       JOIN enrollments e ON e.section_id = sec.id AND e.status = 'active'
       LEFT JOIN attendance a
         ON a.lecture_id = l.id AND a.student_id = e.student_id
-      WHERE l.status <> 'cancelled' $instructorClause
+      WHERE $eligibleLecturePredicate $instructorClause
       GROUP BY substr(l.lecture_date, 1, 7)
       ORDER BY month DESC
       LIMIT ?
