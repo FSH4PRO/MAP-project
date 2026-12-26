@@ -6,6 +6,7 @@ import 'package:final_project/models/attendance.dart';
 import 'package:final_project/models/enums.dart';
 import 'package:final_project/models/user.dart';
 import 'package:final_project/services/attendance_service.dart';
+import 'package:final_project/services/student_service.dart';
 import 'package:final_project/services/session_context.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -421,6 +422,33 @@ void main() {
       expect(await fixture.attendanceRows(), isEmpty);
     });
 
+    test('rejects attendance for cancelled lectures', () async {
+      final raw = await fixture.db.database;
+      await raw.update(
+        'lectures',
+        {'status': 'cancelled'},
+        where: 'id = ?',
+        whereArgs: [fixture.firstLectureId],
+      );
+      await expectLater(
+        fixture.serviceFor(UserRole.admin).createAttendance(fixture.draft()),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(await fixture.attendanceRows(), isEmpty);
+    });
+
+    test(
+      'records the authenticated user instead of caller-supplied actor',
+      () async {
+        final service = fixture.serviceFor(UserRole.admin);
+        final id = await service.createAttendance(
+          fixture.draft(recordedBy: fixture.secondInstructorUserId),
+        );
+        final stored = await fixture.storedAttendance(id);
+        expect(stored!.recordedBy, fixture.roleUserIds[UserRole.admin]);
+      },
+    );
+
     test(
       'translates duplicate attendance into a safe conflict error',
       () async {
@@ -442,24 +470,151 @@ void main() {
       },
     );
 
-    test('translates a database foreign-key failure and rolls back', () async {
-      final service = fixture.serviceFor(UserRole.admin);
-
-      await expectLater(
-        service.createAttendance(fixture.draft(recordedBy: 999999)),
-        throwsA(
-          isA<ConflictException>().having(
-            (error) => error.message,
-            'message',
-            'السجل مرتبط ببيانات أخرى',
-          ),
-        ),
-      );
-      expect(await fixture.attendanceRows(), isEmpty);
-    });
+    test(
+      'replaces an invalid caller-supplied actor with the signed-in user',
+      () async {
+        final service = fixture.serviceFor(UserRole.admin);
+        final id = await service.createAttendance(
+          fixture.draft(recordedBy: 999999),
+        );
+        expect(
+          (await fixture.storedAttendance(id))!.recordedBy,
+          fixture.roleUserIds[UserRole.admin],
+        );
+      },
+    );
   });
 
   group('Attendance read', () {
+    test('returns only active enrolled students for an authorized lecture', () async {
+      final roster = await fixture
+          .serviceFor(UserRole.instructor)
+          .getEnrolledStudentsForLecture(fixture.firstLectureId);
+      expect(roster.map((student) => student.id),
+          unorderedEquals(fixture.firstSectionStudentIds));
+    });
+
+    test('batch attendance saves atomically and updates on resubmission', () async {
+      final service = fixture.serviceFor(UserRole.admin);
+      final initial = fixture.firstSectionStudentIds
+          .map((studentId) => fixture.draft(studentId: studentId))
+          .toList();
+      await service.saveLectureAttendance(initial);
+      await service.saveLectureAttendance(
+        initial
+            .map((record) => record.copyWith(attendanceStatus: 'late'))
+            .toList(),
+      );
+      final records = await service.getAttendanceByLecture(fixture.firstLectureId);
+      expect(records, hasLength(fixture.firstSectionStudentIds.length));
+      expect(records.every((record) => record.attendanceStatus == 'late'), isTrue);
+    });
+
+    test('filters history and calculates status totals and rate', () async {
+      final service = fixture.serviceFor(UserRole.admin);
+      await service.createAttendance(
+        fixture.draft(status: 'present', recordedBy: null),
+      );
+      await service.createAttendance(
+        fixture.draft(
+          lectureId: fixture.secondLectureId,
+          studentId: fixture.firstSectionStudentIds[1],
+          status: 'late',
+        ),
+      );
+      await fixture.insertAttendance(
+        lectureId: fixture.otherInstructorLectureId,
+        studentId: fixture.studentEnrolledInBothId,
+        status: 'absent',
+      );
+
+      final filtered = await service.getAttendanceHistory(
+        filter: AttendanceFilter(
+          sectionId: fixture.firstSectionId,
+          fromDate: '2026-11-17',
+          toDate: '2026-11-17',
+        ),
+      );
+      expect(filtered, hasLength(2));
+      final statistics = await service.getAttendanceStatistics(
+        filter: AttendanceFilter(sectionId: fixture.firstSectionId),
+      );
+      expect(statistics.total, 2);
+      expect(statistics.present, 1);
+      expect(statistics.late, 1);
+      expect(statistics.attendanceRate, 1);
+    });
+
+    test(
+      'instructor history and statistics are scoped to owned sections',
+      () async {
+        await fixture.insertAttendance(
+          lectureId: fixture.firstLectureId,
+          studentId: fixture.studentEnrolledInBothId,
+        );
+        await fixture.insertAttendance(
+          lectureId: fixture.otherInstructorLectureId,
+          studentId: fixture.studentEnrolledInBothId,
+        );
+        final service = fixture.serviceFor(UserRole.instructor);
+        expect(await service.getAttendanceHistory(), hasLength(1));
+        expect((await service.getAttendanceStatistics()).total, 1);
+      },
+    );
+
+    test(
+      'student detail attendance history is scoped for instructors',
+      () async {
+        await fixture.insertAttendance(
+          lectureId: fixture.firstLectureId,
+          studentId: fixture.studentEnrolledInBothId,
+        );
+        await fixture.insertAttendance(
+          lectureId: fixture.otherInstructorLectureId,
+          studentId: fixture.studentEnrolledInBothId,
+        );
+        final session = SessionContext()
+          ..start(
+            User(
+              id: fixture.roleUserIds[UserRole.instructor]!,
+              username: 'instructor',
+              passwordHash: 'hash',
+              fullName: 'Instructor',
+              role: UserRole.instructor,
+            ),
+            instructorId: fixture.firstInstructorId,
+          );
+        final service = StudentService(
+          studentDao: fixture.studentDao,
+          db: fixture.db,
+          session: session,
+        );
+        final history = await service.listStudentAttendance(
+          fixture.studentEnrolledInBothId,
+        );
+        expect(history, hasLength(1));
+        expect(history.single.subjectName, 'Attendance First Section');
+      },
+    );
+
+    test('rejects invalid history filters', () async {
+      final service = fixture.serviceFor(UserRole.admin);
+      await expectLater(
+        service.getAttendanceHistory(
+          filter: const AttendanceFilter(status: 'unknown'),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+      await expectLater(
+        service.getAttendanceStatistics(
+          filter: const AttendanceFilter(
+            fromDate: '2026-12-31',
+            toDate: '2026-01-01',
+          ),
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+    });
     test('reads an existing ID and returns null for a missing ID', () async {
       final id = await fixture.insertAttendance(
         lectureId: fixture.firstLectureId,
@@ -534,8 +689,9 @@ void main() {
 
       expect((await service.getAttendanceById(id))!.id, id);
       expect(
-        (await service.getAttendanceByLecture(fixture.firstLectureId))
-            .map((record) => record.id),
+        (await service.getAttendanceByLecture(
+          fixture.firstLectureId,
+        )).map((record) => record.id),
         [id],
       );
     });

@@ -2,8 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/student.dart';
+import '../models/lecture.dart';
 import '../screens/lectures/add_lecture_screen.dart';
 import '../screens/lectures/lectures_list_screen.dart';
+import '../screens/attendance/attendance_crud_screen.dart';
+import '../screens/attendance/attendance_history_screen.dart';
+import '../screens/attendance/select_lecture_screen.dart';
+import '../screens/attendance/take_attendance_screen.dart';
+import '../screens/dashboard/dashboard_screen.dart';
+import '../screens/reports/attendance_report_screen.dart';
+import '../screens/reports/student_report_screen.dart';
 import '../screens/sections/enrollments_screen.dart';
 import '../screens/sections/sections_list_screen.dart';
 import '../screens/auth/change_password_screen.dart';
@@ -72,11 +80,9 @@ class AppRoutes {
   static const selectLecture = '/attendance/select';
   static const takeAttendance = '/attendance/take';
   static const attendanceHistory = '/attendance/history';
+  static const attendanceCrud = '/attendance/manage';
   static const attendanceReport = '/reports/attendance';
   static const studentReport = '/reports/student';
-
-  static WidgetBuilder _placeholder(String title) =>
-      (_) => _PlaceholderScreen(title);
 
   static final Map<String, _RouteDef> _routes = {
     login: _RouteDef.public((_) => const LoginScreen()),
@@ -84,7 +90,7 @@ class AppRoutes {
     changePassword: _RouteDef.anyUser((_) => const ChangePasswordScreen()),
     dashboard: _RouteDef.requires(
       Permission.viewDashboard,
-      _placeholder(AppStrings.dashboard),
+      (_) => const DashboardScreen(),
     ),
 
     users: _RouteDef.requires(
@@ -117,16 +123,13 @@ class AppRoutes {
       Permission.manageStudents,
       (_) => const AddStudentScreen(),
     ),
-    studentDetails: _RouteDef.requires(
-      Permission.viewStudents,
-      (context) {
-        final args = ModalRoute.of(context)?.settings.arguments;
-        if (args is Student) {
-          return StudentDetailsScreen(student: args);
-        }
-        return const _PlaceholderScreen('بيانات الطالب');
-      },
-    ),
+    studentDetails: _RouteDef.requires(Permission.viewStudents, (context) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Student) {
+        return StudentDetailsScreen(student: args);
+      }
+      return const _PlaceholderScreen('بيانات الطالب');
+    }),
     subjects: _RouteDef.requires(
       Permission.manageSubjects,
       (_) => const SubjectsListScreen(),
@@ -153,23 +156,29 @@ class AppRoutes {
     ),
     selectLecture: _RouteDef.requires(
       Permission.recordAttendance,
-      _placeholder(AppStrings.takeAttendance),
+      (_) => const SelectLectureScreen(),
     ),
-    takeAttendance: _RouteDef.requires(
-      Permission.recordAttendance,
-      _placeholder(AppStrings.takeAttendance),
-    ),
+    takeAttendance: _RouteDef.requires(Permission.recordAttendance, (context) {
+      final lecture = ModalRoute.of(context)?.settings.arguments;
+      return lecture is Lecture
+          ? TakeAttendanceScreen(lecture: lecture)
+          : const SelectLectureScreen();
+    }),
     attendanceHistory: _RouteDef.requires(
       Permission.viewAttendance,
-      _placeholder(AppStrings.attendanceHistory),
+      (_) => const AttendanceHistoryScreen(),
+    ),
+    attendanceCrud: _RouteDef.requires(
+      Permission.viewAttendance,
+      (_) => const AttendanceCrudScreen(),
     ),
     attendanceReport: _RouteDef.requires(
       Permission.viewReports,
-      _placeholder(AppStrings.attendanceReport),
+      (_) => const AttendanceReportScreen(),
     ),
     studentReport: _RouteDef.requires(
       Permission.viewReports,
-      _placeholder(AppStrings.studentReport),
+      (_) => const StudentReportScreen(),
     ),
   };
 

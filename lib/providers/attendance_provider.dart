@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../errors/app_exception.dart';
 import '../models/attendance.dart';
+import '../models/student.dart';
 import '../services/attendance_service.dart';
 
 enum _AttendanceQuery { lecture, student }
@@ -16,11 +17,17 @@ class AttendanceProvider extends ChangeNotifier {
   String? _error;
   _AttendanceQuery? _activeQuery;
   int? _activeQueryId;
+  AttendanceFilter? _activeFilter;
+  AttendanceStatistics? _statistics;
+  List<Student> _roster = const [];
+  int _loadGeneration = 0;
 
   List<Attendance> get attendance => _attendance;
   bool get loading => _loading;
   bool get busy => _busy;
   String? get error => _error;
+  AttendanceStatistics? get statistics => _statistics;
+  List<Student> get roster => _roster;
 
   void clearError() {
     if (_error == null) return;
@@ -29,6 +36,7 @@ class AttendanceProvider extends ChangeNotifier {
   }
 
   Future<void> loadByLecture(int lectureId) async {
+    _activeFilter = null;
     _activeQuery = _AttendanceQuery.lecture;
     _activeQueryId = lectureId;
     _attendance = const [];
@@ -36,10 +44,59 @@ class AttendanceProvider extends ChangeNotifier {
   }
 
   Future<void> loadByStudent(int studentId) async {
+    _activeFilter = null;
     _activeQuery = _AttendanceQuery.student;
     _activeQueryId = studentId;
     _attendance = const [];
     await _loadActiveQuery();
+  }
+
+  Future<void> loadHistory({
+    AttendanceFilter filter = const AttendanceFilter(),
+  }) async {
+    _activeQuery = null;
+    _activeQueryId = null;
+    _activeFilter = filter;
+    _attendance = const [];
+    await _loadActiveQuery();
+  }
+
+  Future<void> refresh() => _loadActiveQuery();
+
+  Future<void> loadRoster(int lectureId) async {
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _roster = await _service.getEnrolledStudentsForLecture(lectureId);
+      await loadByLecture(lectureId);
+    } catch (e) {
+      _error = userMessage(e);
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> saveLectureAttendance(List<Attendance> records) =>
+      _run(() async {
+        await _service.saveLectureAttendance(records);
+      });
+
+  Future<void> loadStatistics({
+    AttendanceFilter filter = const AttendanceFilter(),
+  }) async {
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _statistics = await _service.getAttendanceStatistics(filter: filter);
+    } catch (e) {
+      _error = userMessage(e);
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> create(Attendance attendance) => _run(() async {
@@ -56,23 +113,32 @@ class AttendanceProvider extends ChangeNotifier {
   Future<void> _loadActiveQuery() async {
     final query = _activeQuery;
     final id = _activeQueryId;
-    if (query == null || id == null) return;
+    final filter = _activeFilter;
+    if ((query == null || id == null) && filter == null) return;
+    final generation = ++_loadGeneration;
 
     _loading = true;
     _error = null;
     notifyListeners();
 
     try {
-      if (query == _AttendanceQuery.lecture) {
-        _attendance = await _service.getAttendanceByLecture(id);
+      if (filter != null) {
+        final result = await _service.getAttendanceHistory(filter: filter);
+        if (generation == _loadGeneration) _attendance = result;
+      } else if (query == _AttendanceQuery.lecture) {
+        final result = await _service.getAttendanceByLecture(id!);
+        if (generation == _loadGeneration) _attendance = result;
       } else {
-        _attendance = await _service.getAttendanceByStudent(id);
+        final result = await _service.getAttendanceByStudent(id!);
+        if (generation == _loadGeneration) _attendance = result;
       }
     } catch (e) {
-      _error = userMessage(e);
+      if (generation == _loadGeneration) _error = userMessage(e);
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 

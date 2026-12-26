@@ -61,3 +61,53 @@ class Attendance {
         : recordedAt as String?,
   );
 }
+
+/// Optional criteria shared by attendance history and reporting queries.
+class AttendanceFilter {
+  const AttendanceFilter({
+    this.lectureId,
+    this.studentId,
+    this.sectionId,
+    this.status,
+    this.fromDate,
+    this.toDate,
+  });
+
+  final int? lectureId;
+  final int? studentId;
+  final int? sectionId;
+  final String? status;
+
+  /// Inclusive ISO-8601 calendar dates (`yyyy-MM-dd`).
+  final String? fromDate;
+
+  /// Inclusive ISO-8601 calendar dates (`yyyy-MM-dd`).
+  final String? toDate;
+}
+
+class AttendanceStatistics {
+  const AttendanceStatistics({
+    required this.total,
+    required this.present,
+    required this.absent,
+    required this.late,
+    required this.excused,
+  });
+
+  final int total;
+  final int present;
+  final int absent;
+  final int late;
+  final int excused;
+
+  double get attendanceRate => total == 0 ? 0 : (present + late) / total;
+
+  factory AttendanceStatistics.fromMap(Map<String, Object?> map) =>
+      AttendanceStatistics(
+        total: map['total'] as int? ?? 0,
+        present: map['present'] as int? ?? 0,
+        absent: map['absent'] as int? ?? 0,
+        late: map['late'] as int? ?? 0,
+        excused: map['excused'] as int? ?? 0,
+      );
+}
