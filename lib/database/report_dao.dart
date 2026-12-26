@@ -15,6 +15,7 @@ class ReportDao {
     AttendanceReportGroup group, {
     int? scopedInstructorId,
   }) async {
+    final isStudentReport = group == AttendanceReportGroup.student;
     final clauses = <String>["l.status <> 'cancelled'"];
     final args = <Object?>[];
     void add(String clause, Object? value) {
@@ -66,6 +67,12 @@ class ReportDao {
         'ex.instructor_id, ex.instructor_name',
       ),
     };
+    final absentStatusColumn = isStudentReport
+        ? 'absence.attendance_status'
+        : 'a.attendance_status';
+    final orderBy = isStudentReport
+        ? 'absent_count DESC, group_label COLLATE NOCASE ASC, group_id ASC'
+        : 'group_label COLLATE NOCASE';
 
     final db = await _db;
     final rows = await db.rawQuery(
@@ -95,15 +102,20 @@ class ReportDao {
              COUNT(*) AS expected_sessions,
              COUNT(a.id) AS total_records,
              COALESCE(SUM(CASE WHEN a.attendance_status = 'present' THEN 1 ELSE 0 END), 0) AS present_count,
-             COALESCE(SUM(CASE WHEN a.attendance_status = 'absent' THEN 1 ELSE 0 END), 0) AS absent_count,
+             COALESCE(SUM(CASE WHEN $absentStatusColumn = 'absent' THEN 1 ELSE 0 END), 0) AS absent_count,
              COALESCE(SUM(CASE WHEN a.attendance_status = 'late' THEN 1 ELSE 0 END), 0) AS late_count,
              COALESCE(SUM(CASE WHEN a.attendance_status = 'excused' THEN 1 ELSE 0 END), 0) AS excused_count
       FROM expected ex
       LEFT JOIN attendance a ON a.lecture_id = ex.lecture_id
         AND a.student_id = ex.student_id
         ${filter.status == null ? '' : 'AND a.attendance_status = ?'}
+      ${isStudentReport ? '''
+      LEFT JOIN attendance absence ON absence.lecture_id = ex.lecture_id
+        AND absence.student_id = ex.student_id
+        AND absence.attendance_status = 'absent'
+      ''' : ''}
       GROUP BY $groupBy
-      ORDER BY group_label COLLATE NOCASE
+      ORDER BY $orderBy
       ''',
       [...args, if (filter.status != null) filter.status],
     );
