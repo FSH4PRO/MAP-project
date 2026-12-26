@@ -35,6 +35,20 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant TakeAttendanceScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lecture.id == widget.lecture.id) return;
+
+    _statuses.clear();
+    _initializedStatuses = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AttendanceProvider>().loadRoster(widget.lecture.id!);
+      }
+    });
+  }
+
   void _syncExisting(List<Attendance> records) {
     if (_initializedStatuses) return;
     for (final record in records) {
@@ -45,6 +59,15 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
 
   Future<void> _save(AttendanceProvider provider) async {
     final lectureId = widget.lecture.id!;
+    if (provider.rosterLectureId != lectureId ||
+        !provider.rosterLoaded ||
+        provider.loading ||
+        provider.busy ||
+        provider.error != null ||
+        provider.roster.isEmpty) {
+      return;
+    }
+
     final entries = provider.roster
         .where((student) => student.id != null)
         .map(
@@ -74,18 +97,32 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AttendanceProvider>();
-    if (!provider.loading &&
-        (provider.roster.isNotEmpty || provider.attendance.isNotEmpty)) {
+    final rosterLoadedForLecture =
+        provider.rosterLectureId == widget.lecture.id && provider.rosterLoaded;
+    if (rosterLoadedForLecture && !_initializedStatuses) {
       _syncExisting(provider.attendance);
+      _initializedStatuses = true;
     }
-    final roster = provider.roster;
-    final status = provider.loading && roster.isEmpty
-        ? LoadStatus.loading
-        : provider.error != null && roster.isEmpty
-        ? LoadStatus.error
+    final roster = rosterLoadedForLecture
+        ? provider.roster
+        : const <Student>[];
+    final currentLectureFailed =
+        provider.rosterLectureId == widget.lecture.id &&
+        !provider.loading &&
+        !provider.rosterLoaded &&
+        provider.error != null;
+    final status = !rosterLoadedForLecture
+        ? currentLectureFailed
+              ? LoadStatus.error
+              : LoadStatus.loading
         : roster.isEmpty
         ? LoadStatus.empty
         : LoadStatus.success;
+    final canSave = rosterLoadedForLecture &&
+        roster.isNotEmpty &&
+        !provider.loading &&
+        !provider.busy &&
+        provider.error == null;
     final present = _count('present', roster);
     final late = _count('late', roster);
     final absent = _count('absent', roster);
@@ -97,11 +134,10 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         actions: AppBarActions.of(context),
       ),
       drawer: const AppDrawer(),
-      floatingActionButton: roster.isEmpty
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: provider.busy ? null : () => _save(provider),
-              icon: provider.busy
+      floatingActionButton: FloatingActionButton.extended(
+              key: const ValueKey('take-attendance-save'),
+              onPressed: canSave ? () => _save(provider) : null,
+              icon: provider.busy || provider.loading
                   ? const SizedBox.square(
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),

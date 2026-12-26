@@ -1,0 +1,242 @@
+import 'dart:async';
+
+import 'package:final_project/database/attendance_dao.dart';
+import 'package:final_project/database/database_helper.dart';
+import 'package:final_project/database/student_dao.dart';
+import 'package:final_project/errors/app_exception.dart';
+import 'package:final_project/models/attendance.dart';
+import 'package:final_project/models/lecture.dart';
+import 'package:final_project/models/student.dart';
+import 'package:final_project/providers/attendance_provider.dart';
+import 'package:final_project/screens/attendance/take_attendance_screen.dart';
+import 'package:final_project/services/attendance_service.dart';
+import 'package:final_project/services/session_context.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('ar');
+  });
+
+  group('AttendanceProvider roster loading', () {
+    late _ControlledAttendanceService service;
+    late AttendanceProvider provider;
+
+    setUp(() {
+      service = _ControlledAttendanceService();
+      provider = AttendanceProvider(service);
+    });
+
+    test('clears the previous roster immediately when lecture changes', () async {
+      final firstLoad = provider.loadRoster(1);
+      service.rosterRequests[1]!.complete([_student(10, 'First lecture')]);
+      await firstLoad;
+
+      final secondLoad = provider.loadRoster(2);
+
+      expect(provider.roster, isEmpty);
+      expect(provider.rosterLectureId, 2);
+      expect(provider.rosterLoaded, isFalse);
+      expect(provider.loading, isTrue);
+
+      service.rosterRequests[2]!.complete([_student(20, 'Second lecture')]);
+      await secondLoad;
+    });
+
+    test('failed loading cannot leave the previous roster available', () async {
+      final firstLoad = provider.loadRoster(1);
+      service.rosterRequests[1]!.complete([_student(10, 'First lecture')]);
+      await firstLoad;
+
+      final secondLoad = provider.loadRoster(2);
+      service.rosterRequests[2]!.completeError(
+        const ValidationException('تعذر تحميل الطلاب'),
+      );
+      await secondLoad;
+
+      expect(provider.roster, isEmpty);
+      expect(provider.rosterLectureId, 2);
+      expect(provider.rosterLoaded, isFalse);
+      expect(provider.loading, isFalse);
+      expect(provider.error, isNotNull);
+    });
+
+    test('an older overlapping request cannot overwrite the latest result', () async {
+      final olderLoad = provider.loadRoster(1);
+      final newerLoad = provider.loadRoster(2);
+
+      service.rosterRequests[2]!.complete([_student(20, 'Newest lecture')]);
+      await newerLoad;
+      service.rosterRequests[1]!.complete([_student(10, 'Older lecture')]);
+      await olderLoad;
+
+      expect(provider.rosterLectureId, 2);
+      expect(provider.rosterLoaded, isTrue);
+      expect(provider.roster.map((student) => student.id), [20]);
+      expect(provider.loading, isFalse);
+    });
+  });
+
+  group('TakeAttendanceScreen roster safety', () {
+    testWidgets('save is disabled during loading and after failure', (
+      tester,
+    ) async {
+      final service = _ControlledAttendanceService();
+      final provider = AttendanceProvider(service);
+      final hostKey = GlobalKey<_TakeAttendanceHostState>();
+
+      await tester.pumpWidget(
+        _TakeAttendanceHost(key: hostKey, provider: provider),
+      );
+      await tester.pump();
+
+      expect(_saveButton(tester).onPressed, isNull);
+      service.rosterRequests[1]!.completeError(
+        const ValidationException('تعذر تحميل الطلاب'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('تعذر تحميل الطلاب'), findsOneWidget);
+      expect(_saveButton(tester).onPressed, isNull);
+      expect(service.savedRecords, isEmpty);
+    });
+
+    testWidgets('empty roster cannot be submitted', (tester) async {
+      final service = _ControlledAttendanceService();
+      final provider = AttendanceProvider(service);
+
+      await tester.pumpWidget(_TakeAttendanceHost(provider: provider));
+      await tester.pump();
+      service.rosterRequests[1]!.complete(const []);
+      await tester.pumpAndSettle();
+
+      expect(_saveButton(tester).onPressed, isNull);
+      expect(service.savedRecords, isEmpty);
+    });
+
+    testWidgets(
+      'switching lectures hides stale students and submits only the new roster',
+      (tester) async {
+        final service = _ControlledAttendanceService();
+        final provider = AttendanceProvider(service);
+        final hostKey = GlobalKey<_TakeAttendanceHostState>();
+        const shared = Student(
+          id: 2,
+          studentNumber: 'S-2',
+          fullName: 'Shared student',
+        );
+
+        await tester.pumpWidget(
+          _TakeAttendanceHost(key: hostKey, provider: provider),
+        );
+        await tester.pump();
+        service.rosterRequests[1]!.complete([
+          shared,
+          _student(1, 'Old only student'),
+        ]);
+        await tester.pumpAndSettle();
+        expect(find.text('Old only student'), findsOneWidget);
+
+        hostKey.currentState!.showLecture(2);
+        await tester.pump();
+
+        expect(find.text('Old only student'), findsNothing);
+        expect(_saveButton(tester).onPressed, isNull);
+
+        service.rosterRequests[2]!.complete([
+          shared,
+          _student(3, 'New only student'),
+        ]);
+        await tester.pumpAndSettle();
+        expect(find.text('New only student'), findsOneWidget);
+        expect(find.text('Old only student'), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('take-attendance-save')));
+        await tester.pumpAndSettle();
+
+        expect(service.savedRecords, hasLength(1));
+        expect(service.savedRecords.single.map((row) => row.lectureId), [2, 2]);
+        expect(service.savedRecords.single.map((row) => row.studentId), [2, 3]);
+      },
+    );
+  });
+}
+
+FloatingActionButton _saveButton(WidgetTester tester) =>
+    tester.widget<FloatingActionButton>(
+      find.byKey(const ValueKey('take-attendance-save')),
+    );
+
+Student _student(int id, String name) => Student(
+  id: id,
+  studentNumber: 'S-$id',
+  fullName: name,
+);
+
+class _ControlledAttendanceService extends AttendanceService {
+  _ControlledAttendanceService()
+    : this._(DatabaseHelper.forTesting());
+
+  _ControlledAttendanceService._(DatabaseHelper db)
+    : super(
+        attendanceDao: AttendanceDao(db),
+        studentDao: StudentDao(db),
+        db: db,
+        session: SessionContext(),
+      );
+
+  final Map<int, Completer<List<Student>>> rosterRequests = {};
+  final List<List<Attendance>> savedRecords = [];
+
+  @override
+  Future<List<Student>> getEnrolledStudentsForLecture(int lectureId) =>
+      (rosterRequests[lectureId] ??= Completer<List<Student>>()).future;
+
+  @override
+  Future<List<Attendance>> getAttendanceByLecture(int lectureId) async =>
+      const [];
+
+  @override
+  Future<void> saveLectureAttendance(List<Attendance> records) async {
+    savedRecords.add(List.unmodifiable(records));
+  }
+}
+
+class _TakeAttendanceHost extends StatefulWidget {
+  const _TakeAttendanceHost({super.key, required this.provider});
+
+  final AttendanceProvider provider;
+
+  @override
+  State<_TakeAttendanceHost> createState() => _TakeAttendanceHostState();
+}
+
+class _TakeAttendanceHostState extends State<_TakeAttendanceHost> {
+  int _lectureId = 1;
+
+  void showLecture(int lectureId) => setState(() => _lectureId = lectureId);
+
+  @override
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider<AttendanceProvider>.value(value: widget.provider),
+      Provider<SessionContext>.value(value: SessionContext()),
+    ],
+    child: MaterialApp(
+      home: TakeAttendanceScreen(lecture: _lecture(_lectureId)),
+    ),
+  );
+}
+
+Lecture _lecture(int id) => Lecture(
+  id: id,
+  sectionId: id,
+  lectureDate: '2026-10-12',
+  startTime: '09:00',
+  endTime: '10:00',
+  subjectName: 'مادة تجريبية',
+  sectionNumber: '$id',
+);

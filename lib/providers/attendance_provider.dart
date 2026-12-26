@@ -20,6 +20,9 @@ class AttendanceProvider extends ChangeNotifier {
   AttendanceFilter? _activeFilter;
   AttendanceStatistics? _statistics;
   List<Student> _roster = const [];
+  int? _rosterLectureId;
+  bool _rosterLoaded = false;
+  int _rosterLoadGeneration = 0;
   int _loadGeneration = 0;
 
   List<Attendance> get attendance => _attendance;
@@ -28,6 +31,8 @@ class AttendanceProvider extends ChangeNotifier {
   String? get error => _error;
   AttendanceStatistics? get statistics => _statistics;
   List<Student> get roster => _roster;
+  int? get rosterLectureId => _rosterLectureId;
+  bool get rosterLoaded => _rosterLoaded;
 
   void clearError() {
     if (_error == null) return;
@@ -64,17 +69,48 @@ class AttendanceProvider extends ChangeNotifier {
   Future<void> refresh() => _loadActiveQuery();
 
   Future<void> loadRoster(int lectureId) async {
+    final generation = ++_rosterLoadGeneration;
+
+    // Invalidate any previous attendance query as well as its roster. A late
+    // result for the previous lecture must not become visible or saveable.
+    ++_loadGeneration;
+    _rosterLectureId = lectureId;
+    _rosterLoaded = false;
+    _roster = const [];
+    _attendance = const [];
+    _activeFilter = null;
+    _activeQuery = _AttendanceQuery.lecture;
+    _activeQueryId = lectureId;
     _loading = true;
     _error = null;
     notifyListeners();
+
     try {
-      _roster = await _service.getEnrolledStudentsForLecture(lectureId);
+      final roster = await _service.getEnrolledStudentsForLecture(lectureId);
+      if (generation != _rosterLoadGeneration) return;
+
+      _roster = roster;
       await loadByLecture(lectureId);
+
+      if (generation != _rosterLoadGeneration) return;
+      if (_error == null) {
+        _rosterLoaded = true;
+      } else {
+        _roster = const [];
+        _attendance = const [];
+      }
     } catch (e) {
-      _error = userMessage(e);
+      if (generation == _rosterLoadGeneration) {
+        _roster = const [];
+        _rosterLoaded = false;
+        _attendance = const [];
+        _error = userMessage(e);
+      }
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (generation == _rosterLoadGeneration) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
