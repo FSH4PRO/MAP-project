@@ -93,7 +93,7 @@ class _AttendanceCrudScreenState extends State<AttendanceCrudScreen> {
     final provider = context.read<AttendanceProvider>()..clearError();
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _AttendanceFormDialog(
+      builder: (_) => AttendanceFormDialog(
         attendance: attendance,
         students: students,
         initialLectureId: _activeFilter == _AttendanceFilter.lecture
@@ -416,8 +416,9 @@ class _AttendanceCrudScreenState extends State<AttendanceCrudScreen> {
   );
 }
 
-class _AttendanceFormDialog extends StatefulWidget {
-  const _AttendanceFormDialog({
+class AttendanceFormDialog extends StatefulWidget {
+  const AttendanceFormDialog({
+    super.key,
     required this.students,
     this.attendance,
     this.initialLectureId,
@@ -430,10 +431,10 @@ class _AttendanceFormDialog extends StatefulWidget {
   final int? initialStudentId;
 
   @override
-  State<_AttendanceFormDialog> createState() => _AttendanceFormDialogState();
+  State<AttendanceFormDialog> createState() => _AttendanceFormDialogState();
 }
 
-class _AttendanceFormDialogState extends State<_AttendanceFormDialog> {
+class _AttendanceFormDialogState extends State<AttendanceFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _lectureIdController;
   late final TextEditingController _notesController;
@@ -533,6 +534,18 @@ class _AttendanceFormDialogState extends State<_AttendanceFormDialog> {
                 initialValue: _status,
                 decoration: const InputDecoration(labelText: AppStrings.attendanceStatus),
                 items: const [
+                  DropdownMenuItem(
+                    value: 'present',
+                    child: Text(AppStrings.present),
+                  ),
+                  DropdownMenuItem(
+                    value: 'absent',
+                    child: Text(AppStrings.absent),
+                  ),
+                  DropdownMenuItem(
+                    value: 'late',
+                    child: Text(AppStrings.late),
+                  ),
                   DropdownMenuItem(
                     value: 'excused',
                     child: Text(AppStrings.excused),
