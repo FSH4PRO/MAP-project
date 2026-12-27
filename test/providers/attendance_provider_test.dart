@@ -11,14 +11,14 @@ import 'package:final_project/providers/attendance_provider.dart';
 import 'package:final_project/screens/attendance/take_attendance_screen.dart';
 import 'package:final_project/services/attendance_service.dart';
 import 'package:final_project/services/session_context.dart';
+import 'package:final_project/utils/arabic_locale_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 void main() {
   setUpAll(() async {
-    await initializeDateFormatting('ar');
+    await initializeArabicDateFormatting();
   });
 
   group('AttendanceProvider roster loading', () {

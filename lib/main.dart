@@ -43,9 +43,11 @@ import 'services/subject_service.dart';
 import 'services/user_service.dart';
 import 'theme/app_theme.dart';
 import 'utils/app_strings.dart';
+import 'utils/arabic_locale_data.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeArabicDateFormatting();
   initDatabaseFactory();
 
   final db = DatabaseHelper.instance;

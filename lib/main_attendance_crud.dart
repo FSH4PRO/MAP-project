@@ -23,10 +23,12 @@ import 'services/session_context.dart';
 import 'services/student_service.dart';
 import 'theme/app_theme.dart';
 import 'utils/app_strings.dart';
+import 'utils/arabic_locale_data.dart';
 import 'widgets/unauthorized_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeArabicDateFormatting();
   initDatabaseFactory();
 
   final db = DatabaseHelper.instance;
