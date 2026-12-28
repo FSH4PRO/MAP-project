@@ -163,6 +163,61 @@ void main() {
       },
     );
   });
+
+  group('AttendanceProvider statistics request ordering', () {
+    test('late success and failure cannot replace the newest statistics', () async {
+      final service = _ControlledStatisticsAttendanceService();
+      final provider = AttendanceProvider(service);
+
+      final older = provider.loadStatistics(
+        filter: const AttendanceFilter(subjectId: 1),
+      );
+      final newer = provider.loadStatistics(
+        filter: const AttendanceFilter(subjectId: 2),
+      );
+      service.statisticsRequests[2]!.complete(_statistics(20));
+      await newer;
+      service.statisticsRequests[1]!.completeError(
+        const ValidationException('Old request failed'),
+      );
+      await older;
+
+      expect(provider.statistics!.total, 20);
+      expect(provider.error, isNull);
+
+      final oldReload = provider.loadStatistics(
+        filter: const AttendanceFilter(subjectId: 3),
+      );
+      final latestReload = provider.loadStatistics(
+        filter: const AttendanceFilter(subjectId: 4),
+      );
+      service.statisticsRequests[4]!.completeError(
+        const ValidationException('Latest request failed'),
+      );
+      await latestReload;
+      service.statisticsRequests[3]!.complete(_statistics(30));
+      await oldReload;
+
+      expect(provider.statistics!.total, 20);
+      expect(provider.error, isNotNull);
+    });
+
+    test('changing history filters invalidates pending statistics', () async {
+      final service = _ControlledStatisticsAttendanceService();
+      final provider = AttendanceProvider(service);
+
+      final oldStatistics = provider.loadStatistics(
+        filter: const AttendanceFilter(subjectId: 1),
+      );
+      await provider.loadHistory(
+        filter: const AttendanceFilter(subjectId: 2),
+      );
+      service.statisticsRequests[1]!.complete(_statistics(10));
+      await oldStatistics;
+
+      expect(provider.statistics, isNull);
+    });
+  });
 }
 
 FloatingActionButton _saveButton(WidgetTester tester) =>
@@ -204,6 +259,38 @@ class _ControlledAttendanceService extends AttendanceService {
     savedRecords.add(List.unmodifiable(records));
   }
 }
+
+class _ControlledStatisticsAttendanceService extends AttendanceService {
+  _ControlledStatisticsAttendanceService()
+    : this._(DatabaseHelper.forTesting());
+
+  _ControlledStatisticsAttendanceService._(DatabaseHelper db)
+    : super(
+        attendanceDao: AttendanceDao(db),
+        studentDao: StudentDao(db),
+        db: db,
+        session: SessionContext(),
+      );
+
+  final Map<int, Completer<AttendanceStatistics>> statisticsRequests = {};
+
+  @override
+  Future<AttendanceStatistics> getAttendanceStatistics({
+    AttendanceFilter filter = const AttendanceFilter(),
+  }) => (statisticsRequests[filter.subjectId!] ??=
+          Completer<AttendanceStatistics>())
+      .future;
+}
+
+AttendanceStatistics _statistics(int total) => AttendanceStatistics(
+  total: total,
+  expectedSessions: total,
+  present: total,
+  absent: 0,
+  late: 0,
+  excused: 0,
+  attendedSessions: total,
+);
 
 class _TakeAttendanceHost extends StatefulWidget {
   const _TakeAttendanceHost({super.key, required this.provider});

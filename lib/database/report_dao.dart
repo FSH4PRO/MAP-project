@@ -97,7 +97,7 @@ class ReportDao {
         FROM lecture_scope ls
         JOIN enrollments e ON e.section_id = ls.section_id AND e.status = 'active'
         JOIN students st ON st.id = e.student_id
-        WHERE 1 = 1 $enrollmentWhere
+        WHERE $eligibleStudentPredicate $enrollmentWhere
       )
       SELECT $groupId AS group_id, $groupLabel AS group_label,
              COUNT(*) AS expected_sessions,

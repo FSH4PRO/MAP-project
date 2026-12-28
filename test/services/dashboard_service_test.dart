@@ -180,6 +180,25 @@ void main() {
     expect(snapshot.trends.single.attendedSessions, 1);
   });
 
+  test('inactive students leave dashboard attendance denominators', () async {
+    final raw = await db.database;
+    await raw.update(
+      'students',
+      {'is_active': 0},
+      where: 'id = ?',
+      whereArgs: [firstStudentId],
+    );
+
+    final snapshot = await serviceFor(UserRole.admin).loadDashboard();
+
+    expect(snapshot.attendance!.expectedSessions, 1);
+    expect(snapshot.attendance!.totalRecords, 1);
+    expect(snapshot.attendance!.present, 0);
+    expect(snapshot.attendance!.attendancePercentage, 0);
+    expect(snapshot.trends.single.expectedSessions, 1);
+    expect(snapshot.trends.single.attendedSessions, 0);
+  });
+
   test('instructor dashboard scopes lecture and attendance data', () async {
     final snapshot = await serviceFor(
       UserRole.instructor,

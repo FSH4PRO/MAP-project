@@ -24,6 +24,7 @@ class AttendanceHistoryScreen extends StatefulWidget {
 
 class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   final _search = TextEditingController();
+  int? _subjectId;
   int? _lectureId;
   String? _status;
   DateTime? _from;
@@ -49,6 +50,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
       value == null ? '' : formatArabicDate(_date(value));
 
   AttendanceFilter get _filter => AttendanceFilter(
+    subjectId: _subjectId,
     lectureId: _lectureId,
     status: _status,
     fromDate: _date(_from).isEmpty ? null : _date(_from),
@@ -59,7 +61,11 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     final lectures = context.read<LectureProvider>();
     final students = context.read<StudentProvider>();
     final attendance = context.read<AttendanceProvider>();
-    await Future.wait([lectures.load(), students.load(includeInactive: true)]);
+    await Future.wait([
+      lectures.load(),
+      lectures.loadFilterOptions(),
+      students.load(includeInactive: true),
+    ]);
     if (!mounted) return;
     await attendance.loadHistory(filter: _filter);
     await attendance.loadStatistics(filter: _filter);
@@ -151,6 +157,37 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 190),
+                    child: DropdownButtonFormField<int?>(
+                      key: const ValueKey('attendance-history-subject-filter'),
+                      initialValue: _subjectId,
+                      decoration: const InputDecoration(
+                        labelText: AppStrings.subject,
+                      ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          child: Text(AppStrings.allSubjects),
+                        ),
+                        ...context
+                            .watch<LectureProvider>()
+                            .subjectOptions
+                            .map(
+                              (subject) => DropdownMenuItem<int?>(
+                                value: subject.id,
+                                child: Text(
+                                  subject.label,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _subjectId = value);
+                        _applyFilters();
+                      },
+                    ),
+                  ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 190),
                   child: DropdownButtonFormField<int?>(
@@ -227,7 +264,9 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                 TextButton(
                   onPressed: () {
                     setState(() {
+                      _search.clear();
                       _lectureId = null;
+                      _subjectId = null;
                       _status = null;
                       _from = null;
                       _to = null;

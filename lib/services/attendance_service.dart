@@ -283,11 +283,17 @@ class AttendanceService {
         );
         _ensureLectureOpen(targetLectureSection);
         _authorizeSection(targetLectureSection);
-        await _validateStudentEnrollment(
-          attendance.studentId,
-          targetLectureSection.sectionId,
-          executor: txn,
-        );
+        final attendanceAssignmentChanged =
+            attendance.studentId != existing.studentId ||
+            attendance.lectureId != existing.lectureId ||
+            attendance.attendanceStatus != existing.attendanceStatus;
+        if (attendanceAssignmentChanged) {
+          await _validateStudentEnrollment(
+            attendance.studentId,
+            targetLectureSection.sectionId,
+            executor: txn,
+          );
+        }
 
         await _attendance.update(
           attendance.copyWith(
@@ -425,6 +431,10 @@ class AttendanceService {
     final student = await _students.findById(studentId, executor: executor);
     if (student == null) {
       throw const NotFoundException('الطالب غير موجود');
+    }
+
+    if (!student.isActive) {
+      throw const ValidationException('الطالب غير نشط ولا يمكن تسجيل حضوره');
     }
 
     final isEnrolled = await _attendance.hasActiveEnrollment(

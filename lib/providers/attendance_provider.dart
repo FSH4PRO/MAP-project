@@ -24,6 +24,7 @@ class AttendanceProvider extends ChangeNotifier {
   bool _rosterLoaded = false;
   int _rosterLoadGeneration = 0;
   int _loadGeneration = 0;
+  int _statisticsGeneration = 0;
 
   List<Attendance> get attendance => _attendance;
   bool get loading => _loading;
@@ -59,6 +60,7 @@ class AttendanceProvider extends ChangeNotifier {
   Future<void> loadHistory({
     AttendanceFilter filter = const AttendanceFilter(),
   }) async {
+    ++_statisticsGeneration;
     _activeQuery = null;
     _activeQueryId = null;
     _activeFilter = filter;
@@ -122,16 +124,20 @@ class AttendanceProvider extends ChangeNotifier {
   Future<void> loadStatistics({
     AttendanceFilter filter = const AttendanceFilter(),
   }) async {
+    final generation = ++_statisticsGeneration;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _statistics = await _service.getAttendanceStatistics(filter: filter);
+      final result = await _service.getAttendanceStatistics(filter: filter);
+      if (generation == _statisticsGeneration) _statistics = result;
     } catch (e) {
-      _error = userMessage(e);
+      if (generation == _statisticsGeneration) _error = userMessage(e);
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (generation == _statisticsGeneration) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 

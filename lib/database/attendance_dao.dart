@@ -68,7 +68,9 @@ class AttendanceDao {
       '''
       SELECT 1
       FROM enrollments
+      JOIN students st ON st.id = enrollments.student_id
       WHERE student_id = ? AND section_id = ? AND status = ?
+        AND $eligibleStudentPredicate
       LIMIT 1
       ''',
       [studentId, sectionId, 'active'],
@@ -87,7 +89,7 @@ class AttendanceDao {
       FROM students st
       JOIN enrollments e ON e.student_id = st.id
       JOIN lectures l ON l.section_id = e.section_id
-      WHERE l.id = ? AND e.status = 'active' AND st.is_active = 1
+      WHERE l.id = ? AND e.status = 'active' AND $eligibleStudentPredicate
       ORDER BY st.full_name COLLATE NOCASE, st.id
       ''',
       [lectureId],
@@ -197,7 +199,7 @@ class AttendanceDao {
 
     final studentClause = filter.studentId == null
         ? ''
-        : 'WHERE e.student_id = ?';
+        : 'AND e.student_id = ?';
     if (filter.studentId != null) expectedArgs.add(filter.studentId);
     final statusClause = filter.status == null
         ? ''
@@ -215,7 +217,8 @@ class AttendanceDao {
         SELECT el.lecture_id, e.student_id
         FROM eligible_lectures el
         JOIN enrollments e ON e.section_id = el.section_id AND e.status = 'active'
-        $studentClause
+        JOIN students st ON st.id = e.student_id
+        WHERE $eligibleStudentPredicate $studentClause
       )
       SELECT COUNT(ex.lecture_id) AS expected_sessions,
         COUNT(a.id) AS total,

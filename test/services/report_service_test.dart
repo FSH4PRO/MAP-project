@@ -203,6 +203,32 @@ void main() {
     expect(report.absencePercentage, 25);
   });
 
+  test('inactive students leave report denominators without deleting history', () async {
+    final raw = await db.database;
+    await raw.update(
+      'students',
+      {'is_active': 0},
+      where: 'id = ?',
+      whereArgs: [studentTwo],
+    );
+
+    final report = await reports.getAttendanceReport(
+      group: AttendanceReportGroup.overall,
+    );
+    final historicalRows = await raw.query(
+      'attendance',
+      where: 'student_id = ?',
+      whereArgs: [studentTwo],
+    );
+
+    expect(report.totalExpectedSessions, 2);
+    expect(report.totalRecords, 2);
+    expect(report.present, 1);
+    expect(report.absent, 1);
+    expect(report.late, 0);
+    expect(historicalRows, hasLength(2));
+  });
+
   test(
     'student rows calculate percentages against each student expected sessions',
     () async {

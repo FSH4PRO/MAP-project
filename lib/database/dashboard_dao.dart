@@ -129,9 +129,11 @@ class DashboardDao {
       FROM lectures l
       JOIN sections sec ON sec.id = l.section_id
       JOIN enrollments e ON e.section_id = sec.id AND e.status = 'active'
+      JOIN students st ON st.id = e.student_id
       LEFT JOIN attendance a
         ON a.lecture_id = l.id AND a.student_id = e.student_id
-      WHERE $eligibleLecturePredicate $instructorClause
+      WHERE $eligibleLecturePredicate AND $eligibleStudentPredicate
+        $instructorClause
       GROUP BY substr(l.lecture_date, 1, 7)
       ORDER BY month DESC
       LIMIT ?
