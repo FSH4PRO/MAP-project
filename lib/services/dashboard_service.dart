@@ -30,11 +30,7 @@ class DashboardService {
 
       final canViewAttendance = _session.can(Permission.viewAttendance);
       final attendance = canViewAttendance
-          ? AttendanceSummary.fromReport(
-              await _reports.getAttendanceReport(
-                group: AttendanceReportGroup.overall,
-              ),
-            )
+          ? await _loadAttendanceSummary(instructorId)
           : null;
       final recentLectures = _session.can(Permission.viewLectures)
           ? await _dashboard.findRecentLectures(instructorId: instructorId)
@@ -73,5 +69,15 @@ class DashboardService {
     } catch (error) {
       throw DbErrors.translate(error);
     }
+  }
+
+  Future<AttendanceSummary> _loadAttendanceSummary(int? instructorId) async {
+    final report = await _reports.getAttendanceReport(
+      group: AttendanceReportGroup.overall,
+    );
+    final totalRecords = await _dashboard.countAttendanceRecords(
+      instructorId: instructorId,
+    );
+    return AttendanceSummary.fromReport(report, totalRecords: totalRecords);
   }
 }

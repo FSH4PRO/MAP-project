@@ -29,6 +29,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   String? _status;
   DateTime? _from;
   DateTime? _to;
+  int _filterGeneration = 0;
 
   @override
   void initState() {
@@ -58,17 +59,63 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   );
 
   Future<void> _applyFilters() async {
+    final generation = ++_filterGeneration;
+    final subjectId = _subjectId;
+    final fromDate = _from == null ? null : _date(_from);
+    final toDate = _to == null ? null : _date(_to);
+    final initialAttendanceFilter = _filter;
     final lectures = context.read<LectureProvider>();
     final students = context.read<StudentProvider>();
     final attendance = context.read<AttendanceProvider>();
     await Future.wait([
-      lectures.load(),
+      lectures.load(
+        query: '',
+        filter: LectureFilter(
+          subjectId: subjectId,
+          dateFrom: fromDate,
+          dateTo: toDate,
+        ),
+      ),
       lectures.loadFilterOptions(),
       students.load(includeInactive: true),
+      attendance.loadHistory(filter: initialAttendanceFilter),
+      attendance.loadStatistics(filter: initialAttendanceFilter),
     ]);
-    if (!mounted) return;
-    await attendance.loadHistory(filter: _filter);
-    await attendance.loadStatistics(filter: _filter);
+    if (!mounted || generation != _filterGeneration) return;
+
+    final validLectureIds = lectures.error == null
+        ? lectures.lectures
+              .where((lecture) {
+                if (subjectId != null && lecture.subjectId != subjectId) {
+                  return false;
+                }
+                if (fromDate != null &&
+                    lecture.lectureDate.compareTo(fromDate) < 0) {
+                  return false;
+                }
+                if (toDate != null &&
+                    lecture.lectureDate.compareTo(toDate) > 0) {
+                  return false;
+                }
+                return true;
+              })
+              .map((lecture) => lecture.id)
+              .toSet()
+        : <int?>{};
+    final selectionInvalid =
+        _lectureId != null && !validLectureIds.contains(_lectureId);
+    if (selectionInvalid) {
+      setState(() => _lectureId = null);
+    }
+    if (!mounted || generation != _filterGeneration) return;
+
+    if (selectionInvalid) {
+      final filter = _filter;
+      await Future.wait([
+        attendance.loadHistory(filter: filter),
+        attendance.loadStatistics(filter: filter),
+      ]);
+    }
   }
 
   Future<void> _pickDate({required bool start}) async {
@@ -102,11 +149,33 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
   Widget build(BuildContext context) {
     final attendance = context.watch<AttendanceProvider>();
     final students = context.watch<StudentProvider>().students;
-    final lectures = context.watch<LectureProvider>().lectures;
+    final lectureProvider = context.watch<LectureProvider>();
+    final lectures = lectureProvider.lectures;
+    final displayedLectures = (lectureProvider.loading ||
+            lectureProvider.error != null
+        ? const <Lecture>[]
+        : lectures).where((lecture) {
+      if (_subjectId != null && lecture.subjectId != _subjectId) {
+        return false;
+      }
+      if (_from != null && lecture.lectureDate.compareTo(_date(_from)) < 0) {
+        return false;
+      }
+      if (_to != null && lecture.lectureDate.compareTo(_date(_to)) > 0) {
+        return false;
+      }
+      return true;
+    }).toList();
+    final selectedLectureId = displayedLectures.any(
+      (lecture) => lecture.id == _lectureId,
+    )
+        ? _lectureId
+        : null;
     final studentsById = {for (final student in students) student.id: student};
     final lecturesById = {for (final lecture in lectures) lecture.id: lecture};
+    final filteredRecords = attendance.attendance;
     final query = _search.text.trim().toLowerCase();
-    final records = attendance.attendance.where((record) {
+    final records = filteredRecords.where((record) {
       if (query.isEmpty) return true;
       final student = studentsById[record.studentId];
       return '${student?.fullName ?? ''} ${student?.studentNumber ?? ''}'
@@ -174,6 +243,9 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                             .subjectOptions
                             .map(
                               (subject) => DropdownMenuItem<int?>(
+                                key: ValueKey(
+                                  'attendance-history-subject-option-${subject.id}',
+                                ),
                                 value: subject.id,
                                 child: Text(
                                   subject.label,
@@ -191,14 +263,20 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 190),
                   child: DropdownButtonFormField<int?>(
-                    initialValue: _lectureId,
+                    key: ValueKey(
+                      'attendance-history-lecture-filter-$_subjectId-$selectedLectureId',
+                    ),
+                    initialValue: selectedLectureId,
                     decoration: InputDecoration(labelText: AppStrings.lecture),
                     items: [
                       const DropdownMenuItem<int?>(
                         child: Text(AppStrings.allLectures),
                       ),
-                      ...lectures.map(
+                      ...displayedLectures.map(
                         (lecture) => DropdownMenuItem<int?>(
+                          key: ValueKey(
+                            'attendance-history-lecture-option-${lecture.id}',
+                          ),
                           value: lecture.id,
                           child: Text(
                             '${lecture.subjectName ?? AppStrings.subject} · ${formatArabicDate(lecture.lectureDate)}',
@@ -248,6 +326,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                   ),
                 ),
                 OutlinedButton.icon(
+                  key: const ValueKey('attendance-history-from-date'),
                   onPressed: () => _pickDate(start: true),
                   icon: const Icon(Icons.calendar_today),
                   label: Text(
@@ -302,6 +381,18 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                 ),
               ),
             const SizedBox(height: 8),
+            if (_subjectId != null)
+              Expanded(
+                flex: 1,
+                child: _SubjectLectureHistory(
+                  lectures: displayedLectures
+                      .where((lecture) =>
+                          _lectureId == null || lecture.id == _lectureId)
+                      .toList(),
+                  records: filteredRecords,
+                ),
+              ),
+            if (_subjectId != null) const Divider(height: 1),
             Expanded(
               child: StatusView(
                 status: loadStatus,
@@ -342,6 +433,50 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SubjectLectureHistory extends StatelessWidget {
+  const _SubjectLectureHistory({
+    required this.lectures,
+    required this.records,
+  });
+
+  final List<Lecture> lectures;
+  final List<Attendance> records;
+
+  @override
+  Widget build(BuildContext context) {
+    if (lectures.isEmpty) return const SizedBox.shrink();
+    return ListView(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            AppStrings.lectures,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        for (final lecture in lectures)
+          Card(
+            child: ListTile(
+              key: ValueKey('subject-lecture-${lecture.id}'),
+              leading: const Icon(Icons.event),
+              title: Text(
+                '${formatArabicDate(lecture.lectureDate)} · ${AppStrings.section} ${lecture.sectionNumber ?? ''}',
+              ),
+              subtitle: Text(
+                key: !records.any((record) => record.lectureId == lecture.id)
+                    ? ValueKey('subject-lecture-empty-${lecture.id}')
+                    : ValueKey('subject-lecture-records-${lecture.id}'),
+                records.any((record) => record.lectureId == lecture.id)
+                    ? '${AppStrings.attendanceRecords}: ${formatArabicNumber(records.where((record) => record.lectureId == lecture.id).length)}'
+                    : 'لا توجد سجلات حضور لهذه المحاضرة',
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

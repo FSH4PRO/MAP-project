@@ -9,6 +9,7 @@ class Lecture {
     this.topic,
     this.status = scheduledStatus,
     this.createdAt,
+    this.subjectId,
     this.subjectName,
     this.sectionNumber,
     this.semester,
@@ -30,6 +31,7 @@ class Lecture {
   final String? createdAt;
 
   // Joined display fields. They are not stored in `lectures`.
+  final int? subjectId;
   final String? subjectName;
   final String? sectionNumber;
   final String? semester;
@@ -48,6 +50,7 @@ class Lecture {
         topic: map['topic'] as String?,
         status: map['status'] as String? ?? scheduledStatus,
         createdAt: map['created_at'] as String?,
+        subjectId: map['subject_id'] as int?,
         subjectName: map['subject_name'] as String?,
         sectionNumber: map['section_number'] as String?,
         semester: map['semester'] as String?,
@@ -73,6 +76,7 @@ class Lecture {
     String? endTime,
     String? topic,
     String? status,
+    int? subjectId,
   }) =>
       Lecture(
         id: id,
@@ -83,6 +87,7 @@ class Lecture {
         topic: topic ?? this.topic,
         status: status ?? this.status,
         createdAt: createdAt,
+        subjectId: subjectId ?? this.subjectId,
         subjectName: subjectName,
         sectionNumber: sectionNumber,
         semester: semester,

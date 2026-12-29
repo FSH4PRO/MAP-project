@@ -37,6 +37,7 @@ class LectureProvider extends ChangeNotifier {
   bool _loading = false;
   bool _busy = false;
   String? _error;
+  int _loadGeneration = 0;
 
   List<Lecture> get lectures => _lectures;
   List<FilterOption> get subjectOptions => _options.subjects;
@@ -55,18 +56,22 @@ class LectureProvider extends ChangeNotifier {
   /// Loads the schedule. A passed [query] / [filter] replaces the stored one;
   /// the stored values are reused after create / update / cancel.
   Future<void> load({String? query, LectureFilter? filter}) async {
+    final generation = ++_loadGeneration;
     if (query != null) _query = query.trim();
     if (filter != null) _filter = filter;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
-      _lectures = await _fetch();
+      final result = await _fetch();
+      if (generation == _loadGeneration) _lectures = result;
     } catch (e) {
-      _error = userMessage(e);
+      if (generation == _loadGeneration) _error = userMessage(e);
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 

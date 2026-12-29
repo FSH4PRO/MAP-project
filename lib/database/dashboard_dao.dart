@@ -55,6 +55,24 @@ class DashboardDao {
     };
   }
 
+  /// Counts persisted attendance rows, without applying reporting eligibility.
+  /// Instructor dashboards are limited to that instructor's sections.
+  Future<int> countAttendanceRecords({int? instructorId}) async {
+    final db = await _db;
+    final scope = instructorId == null ? '' : 'AND sec.instructor_id = ?';
+    final rows = await db.rawQuery(
+      '''
+      SELECT COUNT(*) AS total
+      FROM attendance a
+      JOIN lectures l ON l.id = a.lecture_id
+      JOIN sections sec ON sec.id = l.section_id
+      WHERE 1 = 1 $scope
+      ''',
+      instructorId == null ? const [] : [instructorId],
+    );
+    return rows.single['total'] as int? ?? 0;
+  }
+
   Future<List<Lecture>> findRecentLectures({
     int? instructorId,
     int limit = 5,

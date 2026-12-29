@@ -62,10 +62,11 @@ void main() {
     expect(subjectFilter, findsOneWidget);
     await tester.tap(subjectFilter);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Biology').last);
+    await tester.tap(find.text('PHY-11 · Physics').last);
     await tester.pumpAndSettle();
 
     expect(service.filters.last.subjectId, 11);
+    expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
     expect(
       tester.widget<DropdownButtonFormField<int?>>(
         find.byKey(const ValueKey('attendance-history-subject-filter')),
@@ -74,6 +75,11 @@ void main() {
     );
     await tester.tap(find.text(AppStrings.filters));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('subject-lecture-303')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('subject-lecture-empty-303')),
+      findsOneWidget,
+    );
     expect(find.text('Student One'), findsOneWidget);
     expect(find.text('Student Two'), findsOneWidget);
 
@@ -83,19 +89,101 @@ void main() {
     expect(find.text('Student Two'), findsNWidgets(2));
     expect(service.filters.last.subjectId, 11);
 
+    await tester.enterText(find.byType(TextField).first, 'Missing Student');
+    await tester.pumpAndSettle();
+    expect(find.text('Student One'), findsNothing);
+    expect(find.text('Student Two'), findsNothing);
+    expect(find.text(AppStrings.noMatchingAttendance), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('subject-lecture-records-101')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('subject-lecture-empty-101')),
+      findsNothing,
+    );
+
     await tester.tap(find.text(AppStrings.filters));
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.clearFilters));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(AppStrings.filters));
-    await tester.pumpAndSettle();
     expect(service.filters.last.subjectId, isNull);
-    expect(find.text('Student One'), findsNWidgets(2));
-    expect(find.text('Student Two'), findsOneWidget);
+    expect(
+      lectureProvider.lectures.map((lecture) => lecture.id),
+      containsAll([101, 202, 303]),
+    );
+
+    final subjectDropdown = find.byKey(
+      const ValueKey('attendance-history-subject-filter'),
+    );
+    await tester.tap(subjectDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PHY-22 · Physics').last);
+    await tester.pumpAndSettle();
+    expect(lectureProvider.lectures.map((lecture) => lecture.id), [202]);
+    final lectureDropdown = _lectureDropdown();
+    await tester.tap(lectureDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-history-lecture-option-202')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
+      202,
+    );
+    await tester.tap(subjectDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PHY-11 · Physics').last);
+    await tester.pumpAndSettle();
+    expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
+    expect(
+      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
+      isNull,
+    );
+    expect(find.text('Student One'), findsOneWidget);
+    expect(find.text('Student Two'), findsNothing);
+
+    await tester.tap(lectureDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('attendance-history-lecture-option-101')),
+    );
+    await tester.pumpAndSettle();
+    expect(_selectedLectureId(tester), 101);
+
+    final tomorrow = DateTime.now().toLocal().add(const Duration(days: 1));
+    final fromDateButton = find.byKey(
+      const ValueKey('attendance-history-from-date'),
+    );
+    await tester.ensureVisible(fromDateButton);
+    await tester.tap(fromDateButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('${tomorrow.day}').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsNothing);
+
+    expect(service.filters.last.fromDate, _dateOnly(tomorrow));
+    expect(service.filters.last.lectureId, isNull);
+    expect(_selectedLectureId(tester), isNull);
 
     await database.close();
   });
 }
+
+Finder _lectureDropdown() => find.byWidgetPredicate(
+  (widget) =>
+      widget is DropdownButtonFormField<int?> &&
+      widget.key.toString().contains('attendance-history-lecture-filter'),
+);
+
+int? _selectedLectureId(WidgetTester tester) =>
+    tester
+        .widget<DropdownButtonFormField<int?>>(_lectureDropdown())
+        .initialValue;
 
 class _HistoryAttendanceService extends AttendanceService {
   _HistoryAttendanceService()
@@ -137,6 +225,10 @@ class _HistoryAttendanceService extends AttendanceService {
     AttendanceFilter filter = const AttendanceFilter(),
   }) async {
     filters.add(filter);
+    final today = _dateOnly(DateTime.now().toLocal());
+    final tomorrow = _dateOnly(
+      DateTime.now().toLocal().add(const Duration(days: 1)),
+    );
     return _records.where((record) {
       if (filter.subjectId != null &&
           record.lectureId != (filter.subjectId == 11 ? 101 : 202)) {
@@ -146,6 +238,14 @@ class _HistoryAttendanceService extends AttendanceService {
         return false;
       }
       if (filter.lectureId != null && record.lectureId != filter.lectureId) {
+        return false;
+      }
+      final lectureDate = record.lectureId == 303 ? tomorrow : today;
+      if (filter.fromDate != null &&
+          lectureDate.compareTo(filter.fromDate!) < 0) {
+        return false;
+      }
+      if (filter.toDate != null && lectureDate.compareTo(filter.toDate!) > 0) {
         return false;
       }
       if (filter.status != null && record.attendanceStatus != filter.status) {
@@ -185,33 +285,67 @@ class _HistoryLectureService extends LectureService {
     String? dateTo,
     int? subjectId,
     int? instructorFilterId,
-  }) async => const [
-    Lecture(
-      id: 101,
-      sectionId: 1,
-      lectureDate: '2026-10-10',
-      startTime: '09:00',
-      endTime: '10:00',
-      subjectName: 'Biology',
-      sectionNumber: '1',
-    ),
-    Lecture(
-      id: 202,
-      sectionId: 2,
-      lectureDate: '2026-10-11',
-      startTime: '09:00',
-      endTime: '10:00',
-      subjectName: 'Physics',
-      sectionNumber: '2',
-    ),
-  ];
+  }) async {
+    final today = DateTime.now().toLocal();
+    final tomorrow = today.add(const Duration(days: 1));
+    final allLectures = <Lecture>[
+      Lecture(
+        id: 101,
+        sectionId: 1,
+        lectureDate: _dateOnly(today),
+        startTime: '09:00',
+        endTime: '10:00',
+        subjectId: 11,
+        subjectName: 'Physics',
+        sectionNumber: '1',
+      ),
+      Lecture(
+        id: 202,
+        sectionId: 2,
+        lectureDate: _dateOnly(today),
+        startTime: '09:00',
+        endTime: '10:00',
+        subjectId: 22,
+        subjectName: 'Physics',
+        sectionNumber: '2',
+      ),
+      Lecture(
+        id: 303,
+        sectionId: 3,
+        lectureDate: _dateOnly(tomorrow),
+        startTime: '09:00',
+        endTime: '10:00',
+        subjectId: 11,
+        subjectName: 'Physics',
+        sectionNumber: '3',
+      ),
+    ];
+    return allLectures.where((lecture) {
+      if (subjectId != null && lecture.subjectId != subjectId) return false;
+      if (dateFrom != null && lecture.lectureDate.compareTo(dateFrom) < 0) {
+        return false;
+      }
+      if (dateTo != null && lecture.lectureDate.compareTo(dateTo) > 0) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
 
   @override
   Future<LectureFilterOptions> filterOptions() async =>
       const LectureFilterOptions(
-        subjects: [FilterOption(11, 'Biology'), FilterOption(22, 'Physics')],
+        subjects: [
+          FilterOption(11, 'PHY-11 · Physics'),
+          FilterOption(22, 'PHY-22 · Physics'),
+        ],
       );
 }
+
+String _dateOnly(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
 
 class _HistoryStudentService extends StudentService {
   _HistoryStudentService(DatabaseHelper database, SessionContext session)

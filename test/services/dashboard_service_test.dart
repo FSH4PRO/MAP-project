@@ -171,7 +171,7 @@ void main() {
     expect(snapshot.totalSections, 2);
     expect(snapshot.totalLectures, 3);
     expect(snapshot.totalEnrollments, 2);
-    expect(snapshot.attendance!.totalRecords, 2);
+    expect(snapshot.attendance!.totalRecords, 3);
     expect(snapshot.attendance!.present, 1);
     expect(snapshot.attendance!.absent, 1);
     expect(snapshot.attendance!.attendancePercentage, 50);
@@ -192,7 +192,7 @@ void main() {
     final snapshot = await serviceFor(UserRole.admin).loadDashboard();
 
     expect(snapshot.attendance!.expectedSessions, 1);
-    expect(snapshot.attendance!.totalRecords, 1);
+    expect(snapshot.attendance!.totalRecords, 3);
     expect(snapshot.attendance!.present, 0);
     expect(snapshot.attendance!.attendancePercentage, 0);
     expect(snapshot.trends.single.expectedSessions, 1);
@@ -208,9 +208,14 @@ void main() {
     expect(snapshot.totalSubjects, isNull);
     expect(snapshot.totalSections, isNull);
     expect(snapshot.totalEnrollments, isNull);
-    expect(snapshot.attendance!.totalRecords, 1);
+    expect(snapshot.attendance!.totalRecords, 2);
     expect(snapshot.attendance!.attendancePercentage, 100);
     expect(snapshot.recentAttendance, hasLength(1));
+    final otherInstructor = await serviceFor(
+      UserRole.instructor,
+      instructorId: secondInstructorId,
+    ).loadDashboard();
+    expect(otherInstructor.attendance!.totalRecords, 1);
   });
 
   test(
@@ -242,7 +247,7 @@ void main() {
       final snapshot = await serviceFor(UserRole.admin).loadDashboard();
 
       expect(snapshot.attendance!.expectedSessions, 3);
-      expect(snapshot.attendance!.totalRecords, 2);
+      expect(snapshot.attendance!.totalRecords, 4);
       expect(snapshot.attendance!.absent, 1);
       expect(
         snapshot.attendance!.attendancePercentage,

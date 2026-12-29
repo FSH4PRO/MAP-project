@@ -12,7 +12,8 @@ class LectureDao {
   static const String _select = '''
     SELECT l.id, l.section_id, l.lecture_date, l.start_time, l.end_time,
            l.topic, l.status, l.created_at,
-           sub.subject_name, sec.section_number, sec.semester,
+           sec.subject_id AS subject_id, sub.subject_name,
+           sec.section_number, sec.semester,
            sec.academic_year, u.full_name AS instructor_name
     FROM lectures l
     JOIN sections sec ON sec.id = l.section_id
@@ -101,12 +102,13 @@ class LectureDao {
     final where = instructorId == null ? '' : 'WHERE sec.instructor_id = ?';
     final rows = await db.rawQuery(
       '''
-      SELECT DISTINCT sub.id AS id, sub.subject_name AS label
+      SELECT DISTINCT sub.id AS id,
+             sub.subject_code || ' · ' || sub.subject_name AS label
       FROM lectures l
       JOIN sections sec ON sec.id = l.section_id
       JOIN subjects sub ON sub.id = sec.subject_id
       $where
-      ORDER BY sub.subject_name COLLATE NOCASE
+      ORDER BY sub.subject_code COLLATE NOCASE, sub.subject_name COLLATE NOCASE
       ''',
       instructorId == null ? const [] : [instructorId],
     );

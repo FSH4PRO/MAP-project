@@ -20,9 +20,12 @@ class AttendanceSummary {
   final int expectedSessions;
   final double attendancePercentage;
 
-  factory AttendanceSummary.fromReport(AttendanceReport report) =>
+  factory AttendanceSummary.fromReport(
+    AttendanceReport report, {
+    int? totalRecords,
+  }) =>
       AttendanceSummary(
-        totalRecords: report.totalRecords,
+        totalRecords: totalRecords ?? report.totalRecords,
         present: report.present,
         absent: report.absent,
         late: report.late,
