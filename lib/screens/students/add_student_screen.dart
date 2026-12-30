@@ -64,9 +64,10 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
     _studentNumber.text = normalizeNumericInput(_studentNumber.text).trim();
+    _phone.text = normalizeNumericInput(_phone.text).trim();
     _year.text = normalizeNumericInput(_year.text).trim();
+    if (!_formKey.currentState!.validate()) return;
 
     final provider = context.read<StudentProvider>();
     final ok = _isEdit

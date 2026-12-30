@@ -49,9 +49,7 @@ class StudentService {
         ? _session.instructorId
         : null;
     if (_session.role == UserRole.instructor && instructorId == null) {
-      throw const PermissionException(
-        'Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ø§Ø±ØªØ¨Ø§Ø· Ù…Ø¯Ø±Ø³ Ø¨Ø§Ù„Ø­Ø³Ø§Ø¨',
-      );
+      throw const PermissionException('لا يوجد ارتباط مدرس بالحساب');
     }
     try {
       return await _students.findAttendance(
@@ -78,6 +76,7 @@ class StudentService {
     final normalizedYear = enrollmentYear == null
         ? null
         : normalizeNumericInput(enrollmentYear);
+    final normalizedPhone = normalizeNumericInput(phone ?? '');
 
     String? error = validators.required(
       normalizedStudentNumber,
@@ -105,7 +104,7 @@ class StudentService {
       field = 'email';
     }
     if (error == null) {
-      error = validators.phone(phone);
+      error = validators.phone(normalizedPhone);
       field = error == null ? null : 'phone';
     }
     if (error == null) {
@@ -122,7 +121,7 @@ class StudentService {
 
     final sanitizedStudentNumber = normalizedStudentNumber;
     final cleanEmail = validators.blankToNull(email)?.trim();
-    final cleanPhone = validators.blankToNull(phone)?.trim();
+    final cleanPhone = validators.blankToNull(normalizedPhone);
     final cleanedDepartment = validators.blankToNull(department)?.trim();
     final finalYear = normalizedYear == null || normalizedYear.trim().isEmpty
         ? null
@@ -187,6 +186,7 @@ class StudentService {
     final normalizedYear = enrollmentYear == null
         ? null
         : normalizeNumericInput(enrollmentYear);
+    final normalizedPhone = normalizeNumericInput(phone ?? '');
 
     String? error = validators.required(
       normalizedStudentNumber,
@@ -214,7 +214,7 @@ class StudentService {
       field = 'email';
     }
     if (error == null) {
-      error = validators.phone(phone);
+      error = validators.phone(normalizedPhone);
       field = error == null ? null : 'phone';
     }
     if (error == null) {
@@ -235,7 +235,7 @@ class StudentService {
     }
 
     final cleanEmail = validators.blankToNull(email)?.trim();
-    final cleanPhone = validators.blankToNull(phone)?.trim();
+    final cleanPhone = validators.blankToNull(normalizedPhone);
     final cleanedDepartment = validators.blankToNull(department)?.trim();
     final cleanYear = normalizedYear == null || normalizedYear.trim().isEmpty
         ? null

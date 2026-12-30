@@ -31,3 +31,6 @@ String normalizeDigits(String input) {
 }
 
 String normalizeNumericInput(String input) => normalizeDigits(input);
+
+String normalizeSearchText(String input) =>
+    normalizeArabic(normalizeDigits(input));

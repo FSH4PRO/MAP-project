@@ -86,6 +86,48 @@ void main() {
     expect(updated.studentNumber, 'S202');
   });
 
+  test(
+    'Arabic and mixed text persist while entered digits normalize',
+    () async {
+      final student = await students.createStudent(
+        studentNumber: 'S٢٠٣',
+        fullName: 'محمد Ahmad',
+        phone: '٠٩٩١٢٣٤٥٦٧',
+        enrollmentYear: '٢٠٢٦',
+        department: 'رياضة Sports',
+      );
+
+      expect(student.studentNumber, 'S203');
+      expect(student.fullName, 'محمد Ahmad');
+      expect(student.phone, '0991234567');
+      expect(student.enrollmentYear, 2026);
+      expect((await StudentDao(db).search('محمد')).single.id, student.id);
+
+      final edited = await students.updateStudent(
+        id: student.id!,
+        studentNumber: 'S٢٠٣',
+        fullName: 'كرة Basketball',
+        phone: '۰۹۹۱۲۳۴۵۶۷',
+        enrollmentYear: '۲۰۲۷',
+        department: 'رياضة Sports',
+      );
+      expect(edited.fullName, 'كرة Basketball');
+      expect(edited.phone, '0991234567');
+      expect(edited.enrollmentYear, 2027);
+      expect((await StudentDao(db).search('كرة')).single.id, student.id);
+
+      final subject = await subjects.createSubject(
+        subjectCode: 'MAP١٠١',
+        subjectName: 'كرة Basketball',
+        creditHours: 3,
+        department: 'رياضة Sports',
+      );
+      expect(subject.subjectCode, 'MAP101');
+      expect(subject.subjectName, 'كرة Basketball');
+      expect((await SubjectDao(db).search('كرة')).single.id, subject.id);
+    },
+  );
+
   Future<int> createEnrollment(int studentId, int subjectId) async {
     final raw = await db.database;
     final instructorUserId = await raw.insert('users', {

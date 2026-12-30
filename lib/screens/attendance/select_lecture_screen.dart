@@ -5,6 +5,7 @@ import '../../config/app_routes.dart';
 import '../../models/lecture.dart';
 import '../../providers/lecture_provider.dart';
 import '../../utils/app_strings.dart';
+import '../../utils/arabic_text.dart';
 import '../../utils/date_helpers.dart';
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
@@ -44,11 +45,12 @@ class _SelectLectureScreenState extends State<SelectLectureScreen> {
     final provider = context.watch<LectureProvider>();
     final lectures = provider.lectures.where((lecture) {
       if (lecture.isCancelled) return false;
-      final query = _search.text.trim().toLowerCase();
+      final query = normalizeSearchText(_search.text);
       return query.isEmpty ||
-          '${lecture.subjectName} ${lecture.sectionNumber} ${lecture.lectureDate} ${lecture.topic}'
-              .toLowerCase()
-              .contains(query);
+          normalizeSearchText(
+            '${lecture.subjectName} ${lecture.sectionNumber} '
+            '${lecture.lectureDate} ${lecture.topic}',
+          ).contains(query);
     }).toList();
     final status = provider.loading && provider.lectures.isEmpty
         ? LoadStatus.loading

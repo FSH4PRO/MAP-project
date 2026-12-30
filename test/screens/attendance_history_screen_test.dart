@@ -26,149 +26,186 @@ void main() {
   testWidgets('subject selection filters history and combines with student search', (
     tester,
   ) async {
-    final service = _HistoryAttendanceService();
+      final service = _HistoryAttendanceService();
+      final database = DatabaseHelper.forTesting();
+      final session = SessionContext();
+      final attendanceProvider = AttendanceProvider(service);
+      final lectureProvider = LectureProvider(
+        _HistoryLectureService(database, session),
+      );
+      final studentProvider = StudentProvider(
+        _HistoryStudentService(database, session),
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AttendanceProvider>.value(
+              value: attendanceProvider,
+            ),
+          ChangeNotifierProvider<LectureProvider>.value(value: lectureProvider),
+          ChangeNotifierProvider<StudentProvider>.value(value: studentProvider),
+          ],
+          child: const MaterialApp(home: AttendanceHistoryScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Student One'), findsNWidgets(2));
+      expect(find.text('Student Two'), findsOneWidget);
+
+      await tester.tap(find.text(AppStrings.filters));
+      await tester.pumpAndSettle();
+      final subjectFilter = find.byKey(
+        const ValueKey('attendance-history-subject-filter'),
+      );
+      expect(subjectFilter, findsOneWidget);
+      await tester.tap(subjectFilter);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PHY-11 · Physics').last);
+      await tester.pumpAndSettle();
+
+      expect(service.filters.last.subjectId, 11);
+      expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
+      expect(
+      tester.widget<DropdownButtonFormField<int?>>(
+        find.byKey(const ValueKey('attendance-history-subject-filter')),
+      ).initialValue,
+        11,
+      );
+      await tester.tap(find.text(AppStrings.filters));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('subject-lecture-303')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('subject-lecture-empty-303')),
+        findsOneWidget,
+      );
+      expect(find.text('Student One'), findsOneWidget);
+      expect(find.text('Student Two'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'Student Two');
+      await tester.pumpAndSettle();
+      expect(find.text('Student One'), findsNothing);
+      expect(find.text('Student Two'), findsNWidgets(2));
+      expect(service.filters.last.subjectId, 11);
+
+      await tester.enterText(find.byType(TextField).first, 'Missing Student');
+      await tester.pumpAndSettle();
+      expect(find.text('Student One'), findsNothing);
+      expect(find.text('Student Two'), findsNothing);
+      expect(find.text(AppStrings.noMatchingAttendance), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('subject-lecture-records-101')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('subject-lecture-empty-101')),
+        findsNothing,
+      );
+
+      await tester.tap(find.text(AppStrings.filters));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.clearFilters));
+      await tester.pumpAndSettle();
+      expect(service.filters.last.subjectId, isNull);
+      expect(
+        lectureProvider.lectures.map((lecture) => lecture.id),
+        containsAll([101, 202, 303]),
+      );
+
+      final subjectDropdown = find.byKey(
+        const ValueKey('attendance-history-subject-filter'),
+      );
+      await tester.tap(subjectDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PHY-22 · Physics').last);
+      await tester.pumpAndSettle();
+      expect(lectureProvider.lectures.map((lecture) => lecture.id), [202]);
+      final lectureDropdown = _lectureDropdown();
+      await tester.tap(lectureDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('attendance-history-lecture-option-202')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
+        202,
+      );
+      await tester.tap(subjectDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PHY-11 · Physics').last);
+      await tester.pumpAndSettle();
+      expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
+      expect(
+      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
+        isNull,
+      );
+      expect(find.text('Student One'), findsOneWidget);
+      expect(find.text('Student Two'), findsNothing);
+
+      await tester.tap(lectureDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('attendance-history-lecture-option-101')),
+      );
+      await tester.pumpAndSettle();
+      expect(_selectedLectureId(tester), 101);
+
+      final tomorrow = DateTime.now().toLocal().add(const Duration(days: 1));
+      final fromDateButton = find.byKey(
+        const ValueKey('attendance-history-from-date'),
+      );
+      await tester.ensureVisible(fromDateButton);
+      await tester.tap(fromDateButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await tester.tap(find.text('${tomorrow.day}').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DatePickerDialog), findsNothing);
+
+      expect(service.filters.last.fromDate, _dateOnly(tomorrow));
+      expect(service.filters.last.lectureId, isNull);
+      expect(_selectedLectureId(tester), isNull);
+
+      await database.close();
+    },
+  );
+
+  testWidgets('attendance history filters do not overflow on a narrow screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final database = DatabaseHelper.forTesting();
     final session = SessionContext();
-    final attendanceProvider = AttendanceProvider(service);
-    final lectureProvider = LectureProvider(
-      _HistoryLectureService(database, session),
-    );
-    final studentProvider = StudentProvider(
-      _HistoryStudentService(database, session),
-    );
-
     await tester.pumpWidget(
       MultiProvider(
         providers: [
           ChangeNotifierProvider<AttendanceProvider>.value(
-            value: attendanceProvider,
+            value: AttendanceProvider(_HistoryAttendanceService()),
           ),
-          ChangeNotifierProvider<LectureProvider>.value(value: lectureProvider),
-          ChangeNotifierProvider<StudentProvider>.value(value: studentProvider),
+          ChangeNotifierProvider<LectureProvider>.value(
+            value: LectureProvider(_HistoryLectureService(database, session)),
+          ),
+          ChangeNotifierProvider<StudentProvider>.value(
+            value: StudentProvider(_HistoryStudentService(database, session)),
+          ),
         ],
         child: const MaterialApp(home: AttendanceHistoryScreen()),
       ),
     );
     await tester.pumpAndSettle();
-
-    expect(find.text('Student One'), findsNWidgets(2));
-    expect(find.text('Student Two'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     await tester.tap(find.text(AppStrings.filters));
     await tester.pumpAndSettle();
-    final subjectFilter = find.byKey(
-      const ValueKey('attendance-history-subject-filter'),
-    );
-    expect(subjectFilter, findsOneWidget);
-    await tester.tap(subjectFilter);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PHY-11 · Physics').last);
-    await tester.pumpAndSettle();
-
-    expect(service.filters.last.subjectId, 11);
-    expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
-    expect(
-      tester.widget<DropdownButtonFormField<int?>>(
-        find.byKey(const ValueKey('attendance-history-subject-filter')),
-      ).initialValue,
-      11,
-    );
-    await tester.tap(find.text(AppStrings.filters));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('subject-lecture-303')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('subject-lecture-empty-303')),
-      findsOneWidget,
-    );
-    expect(find.text('Student One'), findsOneWidget);
-    expect(find.text('Student Two'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).first, 'Student Two');
-    await tester.pumpAndSettle();
-    expect(find.text('Student One'), findsNothing);
-    expect(find.text('Student Two'), findsNWidgets(2));
-    expect(service.filters.last.subjectId, 11);
-
-    await tester.enterText(find.byType(TextField).first, 'Missing Student');
-    await tester.pumpAndSettle();
-    expect(find.text('Student One'), findsNothing);
-    expect(find.text('Student Two'), findsNothing);
-    expect(find.text(AppStrings.noMatchingAttendance), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('subject-lecture-records-101')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('subject-lecture-empty-101')),
-      findsNothing,
-    );
-
-    await tester.tap(find.text(AppStrings.filters));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(AppStrings.clearFilters));
-    await tester.pumpAndSettle();
-    expect(service.filters.last.subjectId, isNull);
-    expect(
-      lectureProvider.lectures.map((lecture) => lecture.id),
-      containsAll([101, 202, 303]),
-    );
-
-    final subjectDropdown = find.byKey(
-      const ValueKey('attendance-history-subject-filter'),
-    );
-    await tester.tap(subjectDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PHY-22 · Physics').last);
-    await tester.pumpAndSettle();
-    expect(lectureProvider.lectures.map((lecture) => lecture.id), [202]);
-    final lectureDropdown = _lectureDropdown();
-    await tester.tap(lectureDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('attendance-history-lecture-option-202')),
-    );
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
-      202,
-    );
-    await tester.tap(subjectDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PHY-11 · Physics').last);
-    await tester.pumpAndSettle();
-    expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
-    expect(
-      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
-      isNull,
-    );
-    expect(find.text('Student One'), findsOneWidget);
-    expect(find.text('Student Two'), findsNothing);
-
-    await tester.tap(lectureDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('attendance-history-lecture-option-101')),
-    );
-    await tester.pumpAndSettle();
-    expect(_selectedLectureId(tester), 101);
-
-    final tomorrow = DateTime.now().toLocal().add(const Duration(days: 1));
-    final fromDateButton = find.byKey(
-      const ValueKey('attendance-history-from-date'),
-    );
-    await tester.ensureVisible(fromDateButton);
-    await tester.tap(fromDateButton);
-    await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    await tester.tap(find.text('${tomorrow.day}').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsNothing);
-
-    expect(service.filters.last.fromDate, _dateOnly(tomorrow));
-    expect(service.filters.last.lectureId, isNull);
-    expect(_selectedLectureId(tester), isNull);
+    expect(tester.takeException(), isNull);
 
     await database.close();
   });
@@ -182,8 +219,8 @@ Finder _lectureDropdown() => find.byWidgetPredicate(
 
 int? _selectedLectureId(WidgetTester tester) =>
     tester
-        .widget<DropdownButtonFormField<int?>>(_lectureDropdown())
-        .initialValue;
+    .widget<DropdownButtonFormField<int?>>(_lectureDropdown())
+    .initialValue;
 
 class _HistoryAttendanceService extends AttendanceService {
   _HistoryAttendanceService()

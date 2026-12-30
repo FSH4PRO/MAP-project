@@ -66,9 +66,7 @@ class AttendanceService {
   Future<List<Student>> getEnrolledStudentsForLecture(int lectureId) async {
     _session.require(Permission.recordAttendance);
     if (lectureId <= 0) {
-      throw const ValidationException(
-        'Ù…Ø¹Ø±Ù‘Ù Ø§Ù„Ù…Ø­Ø§Ø¶Ø±Ø© ØºÙŠØ± ØµØ§Ù„Ø­',
-      );
+      throw const ValidationException('معرّف المحاضرة غير صالح');
     }
     try {
       final lectureSection = await _lectureSectionOrThrow(lectureId);
@@ -85,21 +83,15 @@ class AttendanceService {
   Future<void> saveLectureAttendance(List<Attendance> records) async {
     _session.require(Permission.recordAttendance);
     if (records.isEmpty) {
-      throw const ValidationException(
-        'Ø§Ø®ØªØ± Ø·Ù„Ø§Ø¨ Ù„ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø­Ø¶ÙˆØ±',
-      );
+      throw const ValidationException('اختر طلابًا لتسجيل الحضور');
     }
     final lectureId = records.first.lectureId;
     if (records.any((record) => record.lectureId != lectureId)) {
-      throw const ValidationException(
-        'ÙŠØ¬Ø¨ Ø£Ù† ØªØ®Øµ Ø§Ù„Ø³Ø¬Ù„Ø§Øª Ù…Ø­Ø§Ø¶Ø±Ø© ÙˆØ§Ø­Ø¯Ø©',
-      );
+      throw const ValidationException('يجب أن تخص السجلات محاضرة واحدة');
     }
     if (records.map((record) => record.studentId).toSet().length !=
         records.length) {
-      throw const ValidationException(
-        'Ø§Ù„Ø·Ø§Ù„Ø¨ Ù…ÙƒØ±Ø± ÙÙŠ Ø§Ù„Ø·Ù„Ø§Ø¨ Ø§Ù„Ù…Ø­Ø¯Ø¯ÙŠÙ†',
-      );
+      throw const ValidationException('الطالب مكرر في الطلاب المحددين');
     }
     for (final record in records) {
       _validateAttendanceFields(record);
@@ -384,18 +376,14 @@ class AttendanceService {
   int _requireInstructorId() {
     final id = _session.instructorId;
     if (id == null) {
-      throw const PermissionException(
-        'Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ø§Ø±ØªØ¨Ø§Ø· Ù…Ø¯Ø±Ø³ Ø¨Ø§Ù„Ø­Ø³Ø§Ø¨',
-      );
+      throw const PermissionException('لا يوجد ارتباط مدرس بالحساب');
     }
     return id;
   }
 
   void _ensureLectureOpen(LectureSectionInfo lectureSection) {
     if (lectureSection.lectureStatus == 'cancelled') {
-      throw const ValidationException(
-        'Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ³Ø¬ÙŠÙ„ Ø§Ù„Ø­Ø¶ÙˆØ± Ù„Ù…Ø­Ø§Ø¶Ø±Ø© Ù…Ù„ØºØ§Ø©',
-      );
+      throw const ValidationException('لا يمكن تسجيل الحضور لمحاضرة ملغاة');
     }
   }
 
@@ -407,29 +395,21 @@ class AttendanceService {
       filter.sectionId,
     ]) {
       if (id != null && id <= 0) {
-        throw const ValidationException(
-          'Ù…Ø¹Ø±Ù‘Ù Ø§Ù„ØªØµÙÙŠØ© ØºÙŠØ± ØµØ§Ù„Ø­',
-        );
+        throw const ValidationException('معرّف التصفية غير صالح');
       }
     }
     if (filter.status != null && !_validStatuses.contains(filter.status)) {
-      throw const ValidationException(
-        'Ø­Ø§Ù„Ø© Ø§Ù„Ø­Ø¶ÙˆØ± ØºÙŠØ± ØµØ§Ù„Ø­Ø©',
-      );
+      throw const ValidationException('حالة الحضور غير صالحة');
     }
     for (final date in [filter.fromDate, filter.toDate]) {
       if (date != null && !_isValidDate(date)) {
-        throw const ValidationException(
-          'ØªØ§Ø±ÙŠØ® Ø§Ù„ØªØµÙÙŠØ© ØºÙŠØ± ØµØ§Ù„Ø­',
-        );
+        throw const ValidationException('تاريخ التصفية غير صالح');
       }
     }
     if (filter.fromDate != null &&
         filter.toDate != null &&
         filter.fromDate!.compareTo(filter.toDate!) > 0) {
-      throw const ValidationException(
-        'Ù†Ø·Ø§Ù‚ Ø§Ù„ØªØ§Ø±ÙŠØ® ØºÙŠØ± ØµØ§Ù„Ø­',
-      );
+      throw const ValidationException('نطاق التاريخ غير صالح');
     }
   }
 

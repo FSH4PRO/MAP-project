@@ -7,6 +7,7 @@ import '../../models/attendance_report.dart';
 import '../../providers/report_provider.dart';
 import '../../services/session_context.dart';
 import '../../utils/app_strings.dart';
+import '../../utils/arabic_text.dart';
 import '../../utils/date_helpers.dart';
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
@@ -131,10 +132,10 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   }
 
   List<AttendanceReportRow> _visibleRows(List<AttendanceReportRow> rows) {
-    final query = _search.text.trim().toLowerCase();
+    final query = normalizeSearchText(_search.text);
     if (query.isEmpty) return rows;
     return rows
-        .where((row) => row.label.toLowerCase().contains(query))
+        .where((row) => normalizeSearchText(row.label).contains(query))
         .toList();
   }
 

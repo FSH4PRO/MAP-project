@@ -8,6 +8,7 @@ import '../database/subject_dao.dart';
 import '../errors/app_exception.dart';
 import '../models/section.dart';
 import '../utils/validators.dart' as validators;
+import '../utils/arabic_text.dart';
 import 'session_context.dart';
 
 /// FR15: create, list, update and delete sections.
@@ -19,11 +20,11 @@ class SectionService {
     required InstructorDao instructorDao,
     required DatabaseHelper db,
     required SessionContext session,
-  })  : _sections = sectionDao,
-        _subjects = subjectDao,
-        _instructors = instructorDao,
-        _db = db,
-        _session = session;
+  }) : _sections = sectionDao,
+       _subjects = subjectDao,
+       _instructors = instructorDao,
+       _db = db,
+       _session = session;
 
   final SectionDao _sections;
   final SubjectDao _subjects;
@@ -58,20 +59,22 @@ class SectionService {
     required String academicYear,
   }) async {
     _session.require(Permission.manageSections);
+    final normalizedSectionNumber = normalizeNumericInput(sectionNumber).trim();
+    final normalizedAcademicYear = normalizeNumericInput(academicYear).trim();
     _validate(
       subjectId: subjectId,
       instructorId: instructorId,
-      sectionNumber: sectionNumber,
+      sectionNumber: normalizedSectionNumber,
       semester: semester,
-      academicYear: academicYear,
+      academicYear: normalizedAcademicYear,
     );
 
     final section = Section(
       subjectId: subjectId,
       instructorId: instructorId,
-      sectionNumber: sectionNumber.trim(),
+      sectionNumber: normalizedSectionNumber,
       semester: semester.trim(),
-      academicYear: academicYear.trim(),
+      academicYear: normalizedAcademicYear,
     );
 
     try {
@@ -111,12 +114,14 @@ class SectionService {
     if (current == null) {
       throw const NotFoundException('الشعبة غير موجودة');
     }
+    final normalizedSectionNumber = normalizeNumericInput(sectionNumber).trim();
+    final normalizedAcademicYear = normalizeNumericInput(academicYear).trim();
     _validate(
       subjectId: subjectId,
       instructorId: instructorId,
-      sectionNumber: sectionNumber,
+      sectionNumber: normalizedSectionNumber,
       semester: semester,
-      academicYear: academicYear,
+      academicYear: normalizedAcademicYear,
       currentSemester: current.semester,
       currentAcademicYear: current.academicYear,
     );
@@ -125,9 +130,9 @@ class SectionService {
       id: id,
       subjectId: subjectId,
       instructorId: instructorId,
-      sectionNumber: sectionNumber.trim(),
+      sectionNumber: normalizedSectionNumber,
       semester: semester.trim(),
-      academicYear: academicYear.trim(),
+      academicYear: normalizedAcademicYear,
     );
 
     try {

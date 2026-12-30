@@ -8,6 +8,7 @@ import '../../providers/attendance_provider.dart';
 import '../../providers/student_provider.dart';
 import '../../services/session_context.dart';
 import '../../utils/app_strings.dart';
+import '../../utils/arabic_text.dart';
 import '../../utils/date_helpers.dart';
 import '../../utils/validators.dart' as validators;
 import '../../widgets/app_bar_actions.dart';
@@ -53,7 +54,9 @@ class _AttendanceCrudScreenState extends State<AttendanceCrudScreen> {
 
   Future<void> _loadByLecture() async {
     if (!_lectureFormKey.currentState!.validate()) return;
-    final lectureId = int.parse(_lectureIdController.text.trim());
+    final lectureId = int.parse(
+      normalizeNumericInput(_lectureIdController.text).trim(),
+    );
     _activeFilter = _AttendanceFilter.lecture;
     _activeFilterId = lectureId;
     await context.read<AttendanceProvider>().loadByLecture(lectureId);
@@ -166,17 +169,17 @@ class _AttendanceCrudScreenState extends State<AttendanceCrudScreen> {
         .where((student) => student.id != null)
         .toList();
     final studentsById = {for (final student in students) student.id!: student};
-    final search = _searchController.text.trim().toLowerCase();
+    final search = normalizeSearchText(_searchController.text);
     final visibleAttendance = attendanceProvider.attendance.where((record) {
       if (_statusFilter != null && record.attendanceStatus != _statusFilter) {
         return false;
       }
       if (search.isEmpty) return true;
       final student = studentsById[record.studentId];
-      return '${student?.fullName ?? ''} ${student?.studentNumber ?? ''} '
-              '${record.lectureId} ${record.notes ?? ''} ${record.attendanceStatus}'
-          .toLowerCase()
-          .contains(search);
+      return normalizeSearchText(
+        '${student?.fullName ?? ''} ${student?.studentNumber ?? ''} '
+        '${record.lectureId} ${record.notes ?? ''} ${record.attendanceStatus}',
+      ).contains(search);
     }).toList();
 
     final LoadStatus status;
@@ -487,7 +490,9 @@ class _AttendanceFormDialogState extends State<AttendanceFormDialog> {
     final session = context.read<SessionContext>();
     final attendance = Attendance(
       id: existing?.id,
-      lectureId: int.parse(_lectureIdController.text.trim()),
+      lectureId: int.parse(
+        normalizeNumericInput(_lectureIdController.text).trim(),
+      ),
       studentId: _studentId!,
       attendanceStatus: _status,
       notes: validators.blankToNull(_notesController.text),
