@@ -2,6 +2,7 @@ import '../config/permissions.dart';
 import '../database/database_helper.dart';
 import '../database/student_dao.dart';
 import '../errors/app_exception.dart';
+import '../models/enums.dart';
 import '../models/student.dart';
 import '../utils/validators.dart' as validators;
 import 'session_context.dart';
@@ -43,8 +44,19 @@ class StudentService {
 
   Future<List<StudentAttendance>> listStudentAttendance(int studentId) async {
     _session.require(Permission.viewStudents);
+    final instructorId = _session.role == UserRole.instructor
+        ? _session.instructorId
+        : null;
+    if (_session.role == UserRole.instructor && instructorId == null) {
+      throw const PermissionException(
+        'Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ø§Ø±ØªØ¨Ø§Ø· Ù…Ø¯Ø±Ø³ Ø¨Ø§Ù„Ø­Ø³Ø§Ø¨',
+      );
+    }
     try {
-      return await _students.findAttendance(studentId);
+      return await _students.findAttendance(
+        studentId,
+        instructorId: instructorId,
+      );
     } catch (e) {
       throw DbErrors.translate(e);
     }

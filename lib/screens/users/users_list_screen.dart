@@ -9,6 +9,7 @@ import '../../utils/app_strings.dart';
 import '../../utils/constants.dart';
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
+import '../../widgets/responsive_content.dart';
 
 /// Admin only (route guard + service check). Users are never deleted, only
 /// deactivated / reactivated.
@@ -52,8 +53,9 @@ class _UsersListScreenState extends State<UsersListScreen> {
     final provider = context.read<UserProvider>();
     final done = await provider.setActive(user.id!, active);
     if (!mounted || done) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(provider.error ?? '')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(provider.error ?? '')));
   }
 
   @override
@@ -143,7 +145,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
         icon: const Icon(Icons.person_add),
         label: const Text(AppStrings.addUser),
       ),
-      body: body,
+      body: ResponsiveContent(child: body),
     );
   }
 }

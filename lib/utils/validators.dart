@@ -40,7 +40,10 @@ String? phone(String? value) {
 
   final cleaned = text.replaceAll(RegExp(r'[^0-9+]'), '');
   final digits = cleaned.replaceAll('+', '');
-  if (cleaned.length < 7 || cleaned.length > 15 || digits.length < 7 || digits.length > 15) {
+  if (cleaned.length < 7 ||
+      cleaned.length > 15 ||
+      digits.length < 7 ||
+      digits.length > 15) {
     return 'رقم الهاتف يجب أن يحتوي بين 7 و15 رقمًا';
   }
   if (!RegExp(r'^[+0-9 ]+$').hasMatch(text)) {
@@ -98,6 +101,35 @@ String? subjectCode(String? value) {
   if (text.isEmpty) return 'رمز المادة مطلوب';
   if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(text)) {
     return 'رمز المادة يسمح بأحرف وأرقام وـ فقط';
+  }
+  return null;
+}
+
+/// Academic semesters offered by the app (FR14).
+const List<String> semesterOptions = ['الأول', 'الثاني', 'الصيفي'];
+
+String? semester(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return 'الفصل الدراسي مطلوب';
+  if (!semesterOptions.contains(text)) {
+    return 'اختر الفصل الدراسي من القائمة';
+  }
+  return null;
+}
+
+/// Academic year such as `2025-2026` (two consecutive years).
+String? academicYear(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return 'العام الأكاديمي مطلوب';
+  final match = RegExp(r'^(\d{4})-(\d{4})$').firstMatch(text);
+  if (match == null) return 'اكتب العام الأكاديمي بالصيغة 2025-2026';
+  final start = int.parse(match.group(1)!);
+  final end = int.parse(match.group(2)!);
+  if (end != start + 1) {
+    return 'العام الأكاديمي يجب أن يكون سنتين متتاليتين مثل 2025-2026';
+  }
+  if (start < 2025 || start > 2100) {
+    return 'العام الأكاديمي يجب أن يكون 2025-2026 أو أحدث';
   }
   return null;
 }
