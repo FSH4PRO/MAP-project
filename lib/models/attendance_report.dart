@@ -61,6 +61,11 @@ class AttendanceReportRow {
   /// Present + late divided by eligible expected sessions.
   double get attendancePercentage =>
       expectedSessions == 0 ? 0 : attendedSessions * 100 / expectedSessions;
+  double? get attendancePercentageValue =>
+      expectedSessions == 0 ? null : attendedSessions * 100 / expectedSessions;
+  String get attendancePercentageText => attendancePercentageValue == null
+      ? 'N/A'
+      : '${attendancePercentageValue!.toStringAsFixed(1)}%';
 
   /// Absent divided by eligible expected sessions.
   double get absencePercentage =>
@@ -102,6 +107,12 @@ class AttendanceReport {
   double get attendancePercentage => totalExpectedSessions == 0
       ? 0
       : totalAttendedSessions * 100 / totalExpectedSessions;
+  double? get attendancePercentageValue => totalExpectedSessions == 0
+      ? null
+      : totalAttendedSessions * 100 / totalExpectedSessions;
+  String get attendancePercentageText => attendancePercentageValue == null
+      ? 'N/A'
+      : '${attendancePercentageValue!.toStringAsFixed(1)}%';
   double get absencePercentage => totalExpectedSessions == 0
       ? 0
       : totalAbsenceSessions * 100 / totalExpectedSessions;

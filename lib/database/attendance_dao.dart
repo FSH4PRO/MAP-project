@@ -285,6 +285,19 @@ class AttendanceDao {
     );
   }
 
+  Future<void> setLectureCompleted(
+    int lectureId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = await _db(executor);
+    await db.update(
+      'lectures',
+      {'status': 'completed'},
+      where: 'id = ?',
+      whereArgs: [lectureId],
+    );
+  }
+
   Future<void> deleteById(int id, {DatabaseExecutor? executor}) async {
     final db = await _db(executor);
     await db.delete('attendance', where: 'id = ?', whereArgs: [id]);

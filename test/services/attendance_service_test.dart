@@ -385,28 +385,31 @@ void main() {
       expect(await fixture.attendanceRows(), isEmpty);
     });
 
-    test('rejects inactive students even when their enrollment is active', () async {
-      final inactiveStudentId = fixture.firstSectionStudentIds.last;
-      await (await fixture.db.database).update(
-        'students',
-        {'is_active': 0},
-        where: 'id = ?',
-        whereArgs: [inactiveStudentId],
-      );
-      final service = fixture.serviceFor(UserRole.admin);
+    test(
+      'rejects inactive students even when their enrollment is active',
+      () async {
+        final inactiveStudentId = fixture.firstSectionStudentIds.last;
+        await (await fixture.db.database).update(
+          'students',
+          {'is_active': 0},
+          where: 'id = ?',
+          whereArgs: [inactiveStudentId],
+        );
+        final service = fixture.serviceFor(UserRole.admin);
 
-      await expectLater(
-        service.createAttendance(fixture.draft(studentId: inactiveStudentId)),
-        throwsA(isA<ValidationException>()),
-      );
-      await expectLater(
-        service.saveLectureAttendance([
-          fixture.draft(studentId: inactiveStudentId),
-        ]),
-        throwsA(isA<ValidationException>()),
-      );
-      expect(await fixture.attendanceRows(), isEmpty);
-    });
+        await expectLater(
+          service.createAttendance(fixture.draft(studentId: inactiveStudentId)),
+          throwsA(isA<ValidationException>()),
+        );
+        await expectLater(
+          service.saveLectureAttendance([
+            fixture.draft(studentId: inactiveStudentId),
+          ]),
+          throwsA(isA<ValidationException>()),
+        );
+        expect(await fixture.attendanceRows(), isEmpty);
+      },
+    );
 
     test(
       'instructor cannot create attendance in another instructor section',
@@ -521,86 +524,126 @@ void main() {
   });
 
   group('Attendance read', () {
-    test('returns only active enrolled students for an authorized lecture', () async {
-      final roster = await fixture
-          .serviceFor(UserRole.instructor)
-          .getEnrolledStudentsForLecture(fixture.firstLectureId);
-      expect(roster.map((student) => student.id),
-          unorderedEquals(fixture.firstSectionStudentIds));
-    });
+    test(
+      'returns only active enrolled students for an authorized lecture',
+      () async {
+        final roster = await fixture
+            .serviceFor(UserRole.instructor)
+            .getEnrolledStudentsForLecture(fixture.firstLectureId);
+        expect(
+          roster.map((student) => student.id),
+          unorderedEquals(fixture.firstSectionStudentIds),
+        );
+      },
+    );
 
-    test('inactive students are hidden while active roster members remain', () async {
-      final inactiveStudentId = fixture.firstSectionStudentIds.last;
-      await (await fixture.db.database).update(
-        'students',
-        {'is_active': 0},
-        where: 'id = ?',
-        whereArgs: [inactiveStudentId],
-      );
+    test(
+      'inactive students are hidden while active roster members remain',
+      () async {
+        final inactiveStudentId = fixture.firstSectionStudentIds.last;
+        await (await fixture.db.database).update(
+          'students',
+          {'is_active': 0},
+          where: 'id = ?',
+          whereArgs: [inactiveStudentId],
+        );
 
-      final roster = await fixture
-          .serviceFor(UserRole.admin)
-          .getEnrolledStudentsForLecture(fixture.firstLectureId);
-      expect(roster.map((student) => student.id),
-          unorderedEquals(fixture.firstSectionStudentIds.take(3)));
-    });
+        final roster = await fixture
+            .serviceFor(UserRole.admin)
+            .getEnrolledStudentsForLecture(fixture.firstLectureId);
+        expect(
+          roster.map((student) => student.id),
+          unorderedEquals(fixture.firstSectionStudentIds.take(3)),
+        );
+      },
+    );
 
-    test('inactive historical records remain stored but leave the rate denominator', () async {
-      final inactiveStudentId = fixture.firstSectionStudentIds.last;
-      await fixture.insertAttendance(
-        lectureId: fixture.firstLectureId,
-        studentId: fixture.firstSectionStudentIds.first,
-        status: 'late',
-      );
-      final historicalId = await fixture.insertAttendance(
-        lectureId: fixture.firstLectureId,
-        studentId: inactiveStudentId,
-        status: 'present',
-      );
-      await (await fixture.db.database).update(
-        'students',
-        {'is_active': 0},
-        where: 'id = ?',
-        whereArgs: [inactiveStudentId],
-      );
-      final service = fixture.serviceFor(UserRole.admin);
-
-      final statistics = await service.getAttendanceStatistics(
-        filter: AttendanceFilter(studentId: inactiveStudentId),
-      );
-      final history = await service.getAttendanceHistory(
-        filter: AttendanceFilter(studentId: inactiveStudentId),
-      );
-      final activeStudentStatistics = await service.getAttendanceStatistics(
-        filter: AttendanceFilter(
+    test(
+      'inactive historical records remain stored but leave the rate denominator',
+      () async {
+        final inactiveStudentId = fixture.firstSectionStudentIds.last;
+        await fixture.insertAttendance(
+          lectureId: fixture.firstLectureId,
           studentId: fixture.firstSectionStudentIds.first,
-        ),
-      );
+          status: 'late',
+        );
+        final historicalId = await fixture.insertAttendance(
+          lectureId: fixture.firstLectureId,
+          studentId: inactiveStudentId,
+          status: 'present',
+        );
+        await (await fixture.db.database).update(
+          'students',
+          {'is_active': 0},
+          where: 'id = ?',
+          whereArgs: [inactiveStudentId],
+        );
+        final service = fixture.serviceFor(UserRole.admin);
 
-      expect(statistics.expectedSessions, 0);
-      expect(statistics.total, 0);
-      expect(history.map((record) => record.id), [historicalId]);
-      expect((await fixture.storedAttendance(historicalId))!.attendanceStatus,
-          'present');
-      expect(activeStudentStatistics.expectedSessions, 3);
-      expect(activeStudentStatistics.attendanceRate, closeTo(1 / 3, 0.001));
-    });
+        final statistics = await service.getAttendanceStatistics(
+          filter: AttendanceFilter(studentId: inactiveStudentId),
+        );
+        final history = await service.getAttendanceHistory(
+          filter: AttendanceFilter(studentId: inactiveStudentId),
+        );
+        final activeStudentStatistics = await service.getAttendanceStatistics(
+          filter: AttendanceFilter(
+            studentId: fixture.firstSectionStudentIds.first,
+          ),
+        );
 
-    test('batch attendance saves atomically and updates on resubmission', () async {
+        expect(statistics.expectedSessions, 0);
+        expect(statistics.total, 0);
+        expect(history.map((record) => record.id), [historicalId]);
+        expect(
+          (await fixture.storedAttendance(historicalId))!.attendanceStatus,
+          'present',
+        );
+        expect(activeStudentStatistics.expectedSessions, 3);
+        expect(activeStudentStatistics.attendanceRate, closeTo(1 / 3, 0.001));
+      },
+    );
+
+    test('batch save rejects a partial active roster', () async {
       final service = fixture.serviceFor(UserRole.admin);
-      final initial = fixture.firstSectionStudentIds
-          .map((studentId) => fixture.draft(studentId: studentId))
-          .toList();
-      await service.saveLectureAttendance(initial);
-      await service.saveLectureAttendance(
-        initial
-            .map((record) => record.copyWith(attendanceStatus: 'late'))
-            .toList(),
+      await expectLater(
+        service.saveLectureAttendance([
+          fixture.draft(studentId: fixture.firstSectionStudentIds.first),
+        ]),
+        throwsA(isA<ValidationException>()),
       );
-      final records = await service.getAttendanceByLecture(fixture.firstLectureId);
-      expect(records, hasLength(fixture.firstSectionStudentIds.length));
-      expect(records.every((record) => record.attendanceStatus == 'late'), isTrue);
+      expect(await fixture.attendanceRows(), isEmpty);
     });
+
+    test(
+      'batch attendance saves atomically and updates on resubmission',
+      () async {
+        final service = fixture.serviceFor(UserRole.admin);
+        final initial = fixture.firstSectionStudentIds
+            .map((studentId) => fixture.draft(studentId: studentId))
+            .toList();
+        await service.saveLectureAttendance(initial);
+        final lectureAfterSave = await (await fixture.db.database).query(
+          'lectures',
+          where: 'id = ?',
+          whereArgs: [fixture.firstLectureId],
+        );
+        expect(lectureAfterSave.single['status'], 'completed');
+        await service.saveLectureAttendance(
+          initial
+              .map((record) => record.copyWith(attendanceStatus: 'late'))
+              .toList(),
+        );
+        final records = await service.getAttendanceByLecture(
+          fixture.firstLectureId,
+        );
+        expect(records, hasLength(fixture.firstSectionStudentIds.length));
+        expect(
+          records.every((record) => record.attendanceStatus == 'late'),
+          isTrue,
+        );
+      },
+    );
 
     test('filters history and calculates status totals and rate', () async {
       final service = fixture.serviceFor(UserRole.admin);
@@ -638,67 +681,73 @@ void main() {
       expect(statistics.attendanceRate, 0.25);
     });
 
-    test('history subject filters combine with student and dates and reset', () async {
-      final service = fixture.serviceFor(UserRole.admin);
-      final raw = await fixture.db.database;
-      final subjectRows = await raw.query(
-        'sections',
-        columns: ['subject_id'],
-        where: 'id = ?',
-        whereArgs: [fixture.firstSectionId],
-      );
-      final firstSubjectId = subjectRows.single['subject_id'] as int;
-      final secondSubjectRows = await raw.query(
-        'sections',
-        columns: ['subject_id'],
-        where: 'id = ?',
-        whereArgs: [fixture.secondSectionId],
-      );
-      final secondSubjectId = secondSubjectRows.single['subject_id'] as int;
-      final studentId = fixture.studentEnrolledInBothId;
-      await fixture.insertAttendance(
-        lectureId: fixture.firstLectureId,
-        studentId: studentId,
-        status: 'present',
-      );
-      await fixture.insertAttendance(
-        lectureId: fixture.secondLectureId,
-        studentId: studentId,
-        status: 'late',
-      );
-      await fixture.insertAttendance(
-        lectureId: fixture.otherInstructorLectureId,
-        studentId: studentId,
-        status: 'absent',
-      );
-
-      final bySubject = await service.getAttendanceHistory(
-        filter: AttendanceFilter(subjectId: firstSubjectId),
-      );
-      final combined = await service.getAttendanceHistory(
-        filter: AttendanceFilter(
-          subjectId: firstSubjectId,
+    test(
+      'history subject filters combine with student and dates and reset',
+      () async {
+        final service = fixture.serviceFor(UserRole.admin);
+        final raw = await fixture.db.database;
+        final subjectRows = await raw.query(
+          'sections',
+          columns: ['subject_id'],
+          where: 'id = ?',
+          whereArgs: [fixture.firstSectionId],
+        );
+        final firstSubjectId = subjectRows.single['subject_id'] as int;
+        final secondSubjectRows = await raw.query(
+          'sections',
+          columns: ['subject_id'],
+          where: 'id = ?',
+          whereArgs: [fixture.secondSectionId],
+        );
+        final secondSubjectId = secondSubjectRows.single['subject_id'] as int;
+        final studentId = fixture.studentEnrolledInBothId;
+        await fixture.insertAttendance(
+          lectureId: fixture.firstLectureId,
           studentId: studentId,
-          fromDate: fixture.lectureDate,
-          toDate: fixture.lectureDate,
-        ),
-      );
-      final reset = await service.getAttendanceHistory();
+          status: 'present',
+        );
+        await fixture.insertAttendance(
+          lectureId: fixture.secondLectureId,
+          studentId: studentId,
+          status: 'late',
+        );
+        await fixture.insertAttendance(
+          lectureId: fixture.otherInstructorLectureId,
+          studentId: studentId,
+          status: 'absent',
+        );
 
-      expect(bySubject.map((record) => record.lectureId).toSet(), {
-        fixture.firstLectureId,
-        fixture.secondLectureId,
-      });
-      expect(combined, hasLength(2));
-      expect(combined.every((record) => record.studentId == studentId), isTrue);
-      expect(
-        (await service.getAttendanceHistory(
-          filter: AttendanceFilter(subjectId: secondSubjectId),
-        )).map((record) => record.lectureId),
-        [fixture.otherInstructorLectureId],
-      );
-      expect(reset, hasLength(3));
-    });
+        final bySubject = await service.getAttendanceHistory(
+          filter: AttendanceFilter(subjectId: firstSubjectId),
+        );
+        final combined = await service.getAttendanceHistory(
+          filter: AttendanceFilter(
+            subjectId: firstSubjectId,
+            studentId: studentId,
+            fromDate: fixture.lectureDate,
+            toDate: fixture.lectureDate,
+          ),
+        );
+        final reset = await service.getAttendanceHistory();
+
+        expect(bySubject.map((record) => record.lectureId).toSet(), {
+          fixture.firstLectureId,
+          fixture.secondLectureId,
+        });
+        expect(combined, hasLength(2));
+        expect(
+          combined.every((record) => record.studentId == studentId),
+          isTrue,
+        );
+        expect(
+          (await service.getAttendanceHistory(
+            filter: AttendanceFilter(subjectId: secondSubjectId),
+          )).map((record) => record.lectureId),
+          [fixture.otherInstructorLectureId],
+        );
+        expect(reset, hasLength(3));
+      },
+    );
 
     test(
       'instructor history and statistics are scoped to owned sections',
@@ -1026,42 +1075,48 @@ void main() {
       expect(stored.notes, original.notes);
     });
 
-    test('does not edit attendance for a student who is now inactive', () async {
-      final studentId = fixture.firstSectionStudentIds.last;
-      final id = await fixture.insertAttendance(
-        lectureId: fixture.firstLectureId,
-        studentId: studentId,
-        status: 'present',
-      );
-      await (await fixture.db.database).update(
-        'students',
-        {'is_active': 0},
-        where: 'id = ?',
-        whereArgs: [studentId],
-      );
-      final service = fixture.serviceFor(UserRole.admin);
+    test(
+      'does not edit attendance for a student who is now inactive',
+      () async {
+        final studentId = fixture.firstSectionStudentIds.last;
+        final id = await fixture.insertAttendance(
+          lectureId: fixture.firstLectureId,
+          studentId: studentId,
+          status: 'present',
+        );
+        await (await fixture.db.database).update(
+          'students',
+          {'is_active': 0},
+          where: 'id = ?',
+          whereArgs: [studentId],
+        );
+        final service = fixture.serviceFor(UserRole.admin);
 
-      await service.updateAttendance(
-        (await fixture.storedAttendance(id))!.copyWith(
-          notes: 'Historical note correction',
-        ),
-      );
+        await service.updateAttendance(
+          (await fixture.storedAttendance(
+            id,
+          ))!.copyWith(notes: 'Historical note correction'),
+        );
 
-      await expectLater(
-        service.updateAttendance(
-          (await fixture.storedAttendance(id))!.copyWith(
-            attendanceStatus: 'late',
+        await expectLater(
+          service.updateAttendance(
+            (await fixture.storedAttendance(
+              id,
+            ))!.copyWith(attendanceStatus: 'late'),
           ),
-        ),
-        throwsA(isA<ValidationException>()),
-      );
-      expect((await fixture.storedAttendance(id))!.attendanceStatus, 'present');
-      expect(
-        (await fixture.storedAttendance(id))!.notes,
-        'Historical note correction',
-      );
-      expect(await fixture.attendanceRows(), hasLength(1));
-    });
+          throwsA(isA<ValidationException>()),
+        );
+        expect(
+          (await fixture.storedAttendance(id))!.attendanceStatus,
+          'present',
+        );
+        expect(
+          (await fixture.storedAttendance(id))!.notes,
+          'Historical note correction',
+        );
+        expect(await fixture.attendanceRows(), hasLength(1));
+      },
+    );
 
     test(
       'instructor cannot update a record owned by another instructor',

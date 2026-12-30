@@ -39,21 +39,24 @@ void main() {
       provider = AttendanceProvider(service);
     });
 
-    test('clears the previous roster immediately when lecture changes', () async {
-      final firstLoad = provider.loadRoster(1);
-      service.rosterRequests[1]!.complete([_student(10, 'First lecture')]);
-      await firstLoad;
+    test(
+      'clears the previous roster immediately when lecture changes',
+      () async {
+        final firstLoad = provider.loadRoster(1);
+        service.rosterRequests[1]!.complete([_student(10, 'First lecture')]);
+        await firstLoad;
 
-      final secondLoad = provider.loadRoster(2);
+        final secondLoad = provider.loadRoster(2);
 
-      expect(provider.roster, isEmpty);
-      expect(provider.rosterLectureId, 2);
-      expect(provider.rosterLoaded, isFalse);
-      expect(provider.loading, isTrue);
+        expect(provider.roster, isEmpty);
+        expect(provider.rosterLectureId, 2);
+        expect(provider.rosterLoaded, isFalse);
+        expect(provider.loading, isTrue);
 
-      service.rosterRequests[2]!.complete([_student(20, 'Second lecture')]);
-      await secondLoad;
-    });
+        service.rosterRequests[2]!.complete([_student(20, 'Second lecture')]);
+        await secondLoad;
+      },
+    );
 
     test('failed loading cannot leave the previous roster available', () async {
       final firstLoad = provider.loadRoster(1);
@@ -73,20 +76,23 @@ void main() {
       expect(provider.error, isNotNull);
     });
 
-    test('an older overlapping request cannot overwrite the latest result', () async {
-      final olderLoad = provider.loadRoster(1);
-      final newerLoad = provider.loadRoster(2);
+    test(
+      'an older overlapping request cannot overwrite the latest result',
+      () async {
+        final olderLoad = provider.loadRoster(1);
+        final newerLoad = provider.loadRoster(2);
 
-      service.rosterRequests[2]!.complete([_student(20, 'Newest lecture')]);
-      await newerLoad;
-      service.rosterRequests[1]!.complete([_student(10, 'Older lecture')]);
-      await olderLoad;
+        service.rosterRequests[2]!.complete([_student(20, 'Newest lecture')]);
+        await newerLoad;
+        service.rosterRequests[1]!.complete([_student(10, 'Older lecture')]);
+        await olderLoad;
 
-      expect(provider.rosterLectureId, 2);
-      expect(provider.rosterLoaded, isTrue);
-      expect(provider.roster.map((student) => student.id), [20]);
-      expect(provider.loading, isFalse);
-    });
+        expect(provider.rosterLectureId, 2);
+        expect(provider.rosterLoaded, isTrue);
+        expect(provider.roster.map((student) => student.id), [20]);
+        expect(provider.loading, isFalse);
+      },
+    );
   });
 
   group('TakeAttendanceScreen roster safety', () {
@@ -185,6 +191,8 @@ void main() {
       service.rosterRequests[1]!.complete([_student(10, 'Ready student')]);
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('الكل غائب'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('take-attendance-save')));
       await tester.pumpAndSettle();
 
@@ -206,6 +214,8 @@ void main() {
       service.rosterRequests[1]!.complete([_student(10, 'Ready student')]);
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('الكل غائب'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('take-attendance-save')));
       await tester.pumpAndSettle();
 
@@ -272,6 +282,8 @@ void main() {
         expect(find.text('New only student'), findsOneWidget);
         expect(find.text('Old only student'), findsNothing);
 
+        await tester.tap(find.text('الكل غائب'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('take-attendance-save')));
         await tester.pumpAndSettle();
 
@@ -283,42 +295,45 @@ void main() {
   });
 
   group('AttendanceProvider statistics request ordering', () {
-    test('late success and failure cannot replace the newest statistics', () async {
-      final service = _ControlledStatisticsAttendanceService();
-      final provider = AttendanceProvider(service);
+    test(
+      'late success and failure cannot replace the newest statistics',
+      () async {
+        final service = _ControlledStatisticsAttendanceService();
+        final provider = AttendanceProvider(service);
 
-      final older = provider.loadStatistics(
-        filter: const AttendanceFilter(subjectId: 1),
-      );
-      final newer = provider.loadStatistics(
-        filter: const AttendanceFilter(subjectId: 2),
-      );
-      service.statisticsRequests[2]!.complete(_statistics(20));
-      await newer;
-      service.statisticsRequests[1]!.completeError(
-        const ValidationException('Old request failed'),
-      );
-      await older;
+        final older = provider.loadStatistics(
+          filter: const AttendanceFilter(subjectId: 1),
+        );
+        final newer = provider.loadStatistics(
+          filter: const AttendanceFilter(subjectId: 2),
+        );
+        service.statisticsRequests[2]!.complete(_statistics(20));
+        await newer;
+        service.statisticsRequests[1]!.completeError(
+          const ValidationException('Old request failed'),
+        );
+        await older;
 
-      expect(provider.statistics!.total, 20);
-      expect(provider.error, isNull);
+        expect(provider.statistics!.total, 20);
+        expect(provider.error, isNull);
 
-      final oldReload = provider.loadStatistics(
-        filter: const AttendanceFilter(subjectId: 3),
-      );
-      final latestReload = provider.loadStatistics(
-        filter: const AttendanceFilter(subjectId: 4),
-      );
-      service.statisticsRequests[4]!.completeError(
-        const ValidationException('Latest request failed'),
-      );
-      await latestReload;
-      service.statisticsRequests[3]!.complete(_statistics(30));
-      await oldReload;
+        final oldReload = provider.loadStatistics(
+          filter: const AttendanceFilter(subjectId: 3),
+        );
+        final latestReload = provider.loadStatistics(
+          filter: const AttendanceFilter(subjectId: 4),
+        );
+        service.statisticsRequests[4]!.completeError(
+          const ValidationException('Latest request failed'),
+        );
+        await latestReload;
+        service.statisticsRequests[3]!.complete(_statistics(30));
+        await oldReload;
 
-      expect(provider.statistics!.total, 20);
-      expect(provider.error, isNotNull);
-    });
+        expect(provider.statistics!.total, 20);
+        expect(provider.error, isNotNull);
+      },
+    );
 
     test('changing history filters invalidates pending statistics', () async {
       final service = _ControlledStatisticsAttendanceService();
@@ -327,9 +342,7 @@ void main() {
       final oldStatistics = provider.loadStatistics(
         filter: const AttendanceFilter(subjectId: 1),
       );
-      await provider.loadHistory(
-        filter: const AttendanceFilter(subjectId: 2),
-      );
+      await provider.loadHistory(filter: const AttendanceFilter(subjectId: 2));
       service.statisticsRequests[1]!.complete(_statistics(10));
       await oldStatistics;
 
@@ -343,15 +356,11 @@ FloatingActionButton _saveButton(WidgetTester tester) =>
       find.byKey(const ValueKey('take-attendance-save')),
     );
 
-Student _student(int id, String name) => Student(
-  id: id,
-  studentNumber: 'S-$id',
-  fullName: name,
-);
+Student _student(int id, String name) =>
+    Student(id: id, studentNumber: 'S-$id', fullName: name);
 
 class _ControlledAttendanceService extends AttendanceService {
-  _ControlledAttendanceService()
-    : this._(DatabaseHelper.forTesting());
+  _ControlledAttendanceService() : this._(DatabaseHelper.forTesting());
 
   _ControlledAttendanceService._(DatabaseHelper db)
     : super(
@@ -435,9 +444,10 @@ class _ControlledStatisticsAttendanceService extends AttendanceService {
   @override
   Future<AttendanceStatistics> getAttendanceStatistics({
     AttendanceFilter filter = const AttendanceFilter(),
-  }) => (statisticsRequests[filter.subjectId!] ??=
-          Completer<AttendanceStatistics>())
-      .future;
+  }) =>
+      (statisticsRequests[filter.subjectId!] ??=
+              Completer<AttendanceStatistics>())
+          .future;
 }
 
 AttendanceStatistics _statistics(int total) => AttendanceStatistics(

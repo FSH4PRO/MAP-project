@@ -2,6 +2,7 @@ import '../config/permissions.dart';
 import '../database/report_dao.dart';
 import '../errors/app_exception.dart';
 import '../models/attendance_report.dart';
+import '../models/dashboard.dart';
 import '../models/enums.dart';
 import 'session_context.dart';
 
@@ -11,6 +12,26 @@ class ReportService {
 
   final ReportDao _reports;
   final SessionContext _session;
+
+  /// Student 2 contract: summary for one student, optionally scoped to a
+  /// subject.
+  Future<AttendanceSummary> studentSummary(
+    int studentId, {
+    int? subjectId,
+  }) async {
+    _session.require(Permission.viewReports);
+    if (studentId <= 0) {
+      throw const ValidationException('معرّف الطالب غير صالح');
+    }
+    final report = await getAttendanceReport(
+      group: AttendanceReportGroup.student,
+      filter: AttendanceReportFilter(
+        studentId: studentId,
+        subjectId: subjectId,
+      ),
+    );
+    return AttendanceSummary.fromReport(report);
+  }
 
   Future<AttendanceReport> getAttendanceReport({
     required AttendanceReportGroup group,
