@@ -1,3 +1,5 @@
+import 'arabic_text.dart';
+
 String? required(String? value, [String message = 'هذا الحقل مطلوب']) {
   if (value == null || value.trim().isEmpty) {
     return message;
@@ -35,7 +37,7 @@ String? email(String? value) {
 }
 
 String? phone(String? value) {
-  final text = value?.trim() ?? '';
+  final text = normalizeDigits(value?.trim() ?? '');
   if (text.isEmpty) return null;
 
   if (!RegExp(r'^\+?[0-9 ]+$').hasMatch(text)) {
@@ -67,7 +69,9 @@ String? positiveInt(dynamic value, [String? label]) {
     return '$name مطلوبة';
   }
 
-  final parsed = value is int ? value : int.tryParse(value.toString().trim());
+  final parsed = value is int
+      ? value
+      : int.tryParse(normalizeDigits(value.toString().trim()));
   if (parsed == null || parsed < 1) {
     return '$name يجب أن تكون قيمة صحيحة أكبر من صفر';
   }
@@ -75,7 +79,7 @@ String? positiveInt(dynamic value, [String? label]) {
 }
 
 String? yearRange(String? value) {
-  final text = value?.trim() ?? '';
+  final text = normalizeDigits(value?.trim() ?? '');
   if (text.isEmpty) return null;
   if (!RegExp(r'^\d{4}$').hasMatch(text)) {
     return 'السنة غير صالحة';
@@ -88,7 +92,7 @@ String? yearRange(String? value) {
 }
 
 String? studentNumber(String? value) {
-  final text = value?.trim() ?? '';
+  final text = normalizeDigits(value?.trim() ?? '');
   if (text.isEmpty) return 'رقم الطالب مطلوب';
   if (text.length > 30) {
     return 'رقم الطالب يجب ألا يتجاوز 30 حرفاً';
@@ -100,7 +104,7 @@ String? studentNumber(String? value) {
 }
 
 String? subjectCode(String? value) {
-  final text = value?.trim() ?? '';
+  final text = normalizeDigits(value?.trim() ?? '');
   if (text.isEmpty) return 'رمز المادة مطلوب';
   if (text.length > 30) {
     return 'رمز المادة يجب ألا يتجاوز 30 حرفاً';
@@ -125,7 +129,7 @@ String? semester(String? value) {
 
 /// Academic year such as `2025-2026` (two consecutive years).
 String? academicYear(String? value) {
-  final text = value?.trim() ?? '';
+  final text = normalizeDigits(value?.trim() ?? '');
   if (text.isEmpty) return 'العام الأكاديمي مطلوب';
   final match = RegExp(r'^(\d{4})-(\d{4})$').firstMatch(text);
   if (match == null) return 'اكتب العام الأكاديمي بالصيغة 2025-2026';

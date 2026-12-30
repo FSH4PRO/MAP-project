@@ -44,19 +44,21 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
 
   Future<void> _initialize() async {
     try {
-      await context.read<SectionProvider>().load();
-      final sectionError = context.read<SectionProvider>().error;
-      if (sectionError != null) throw StateError(sectionError);
-      await context.read<StudentProvider>().load(includeInactive: true);
-      final studentError = context.read<StudentProvider>().error;
-      if (studentError != null) throw StateError(studentError);
+      final sectionProvider = context.read<SectionProvider>();
+      final studentProvider = context.read<StudentProvider>();
+      final enrollmentProvider = context.read<EnrollmentProvider>();
+      await sectionProvider.load();
       if (!mounted) return;
-      final sections = context.read<SectionProvider>().sections;
+      final sectionError = sectionProvider.error;
+      if (sectionError != null) throw StateError(sectionError);
+      await studentProvider.load(includeInactive: true);
+      if (!mounted) return;
+      final studentError = studentProvider.error;
+      if (studentError != null) throw StateError(studentError);
+      final sections = sectionProvider.sections;
       if (sections.isNotEmpty) {
         setState(() => _selectedSectionId = sections.first.id);
-        await context.read<EnrollmentProvider>().loadForSection(
-          sections.first.id!,
-        );
+        await enrollmentProvider.loadForSection(sections.first.id!);
       }
     } catch (e) {
       _initialError = e.toString().startsWith('Bad state: ')
@@ -89,6 +91,7 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
         .toList();
 
     if (available.isEmpty) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('جميع الطلاب النشطين مسجّلون في هذه الشعبة'),
@@ -172,12 +175,12 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
     final sections = context.watch<SectionProvider>().sections;
     final provider = context.watch<EnrollmentProvider>();
 
-    final needle = normalizeArabic(_query);
+    final needle = normalizeSearchText(_query);
     final visibleItems = needle.isEmpty
         ? provider.items
         : provider.items
               .where(
-                (e) => normalizeArabic(
+                (e) => normalizeSearchText(
                   '${e.studentName ?? ''} ${e.studentNumber ?? ''}',
                 ).contains(needle),
               )

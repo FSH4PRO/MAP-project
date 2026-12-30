@@ -53,6 +53,7 @@ class _SectionsListScreenState extends State<SectionsListScreen> {
     if (!mounted) return;
     if (saved == true) {
       await _reload();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -78,6 +79,7 @@ class _SectionsListScreenState extends State<SectionsListScreen> {
     if (!mounted) return;
     if (success) {
       await _reload();
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('تم حذف الشعبة')));

@@ -99,14 +99,12 @@ class LectureService {
       _session.require(Permission.recordAttendance);
     }
 
-    /// Stable Student 4 contract name for the FR22 lecture guard.
-    Future<Lecture> assertAttendanceAllowed(int lectureId) =>
-        getLectureForAttendance(lectureId);
     try {
       final lecture = await _lectures.findById(lectureId);
       if (lecture == null) {
         throw const NotFoundException('المحاضرة غير موجودة');
       }
+
       if (lecture.isCancelled) {
         throw const ValidationException('لا يمكن تسجيل الحضور في محاضرة ملغاة');
       }
@@ -120,6 +118,10 @@ class LectureService {
       throw DbErrors.translate(e);
     }
   }
+
+  /// Stable Student 4 contract name for the FR22 lecture guard.
+  Future<Lecture> assertAttendanceAllowed(int lectureId) =>
+      getLectureForAttendance(lectureId);
 
   /// Marks a lecture as completed (called after its attendance is saved).
   Future<void> markCompleted(int lectureId) async {

@@ -36,11 +36,11 @@ class SectionDao {
       'sub.subject_name COLLATE NOCASE, s.section_number',
     );
     final sections = rows.map(Section.fromMap).toList();
-    final needle = normalizeArabic(query?.trim() ?? '');
+    final needle = normalizeSearchText(query?.trim() ?? '');
     if (needle.isEmpty) return sections;
 
     return sections.where((section) {
-      final haystack = normalizeArabic(
+      final haystack = normalizeSearchText(
         '${section.subjectCode ?? ''} ${section.subjectName ?? ''} '
         '${section.sectionNumber} ${section.semester} '
         '${section.academicYear} ${section.instructorName ?? ''}',
@@ -74,7 +74,8 @@ class SectionDao {
     final db = await _db(executor);
     final rows = await db.query(
       'sections',
-      where: 'subject_id = ? AND section_number = ? COLLATE NOCASE '
+      where:
+          'subject_id = ? AND section_number = ? COLLATE NOCASE '
           'AND semester = ? COLLATE NOCASE AND academic_year = ? COLLATE NOCASE',
       whereArgs: [subjectId, sectionNumber, semester, academicYear],
       limit: 1,
@@ -105,14 +106,16 @@ class SectionDao {
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final enrollments = Sqflite.firstIntValue(
+    final enrollments =
+        Sqflite.firstIntValue(
           await db.rawQuery(
             'SELECT COUNT(*) FROM enrollments WHERE section_id = ?',
             [sectionId],
           ),
         ) ??
         0;
-    final lectures = Sqflite.firstIntValue(
+    final lectures =
+        Sqflite.firstIntValue(
           await db.rawQuery(
             'SELECT COUNT(*) FROM lectures WHERE section_id = ?',
             [sectionId],

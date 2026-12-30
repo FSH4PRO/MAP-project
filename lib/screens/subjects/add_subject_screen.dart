@@ -58,9 +58,9 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
     _code.text = normalizeNumericInput(_code.text).trim().toUpperCase();
     _creditHours.text = normalizeNumericInput(_creditHours.text).trim();
+    if (!_formKey.currentState!.validate()) return;
 
     final provider = context.read<SubjectProvider>();
     final ok = _isEdit

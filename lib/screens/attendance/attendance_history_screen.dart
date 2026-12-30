@@ -8,6 +8,7 @@ import '../../providers/attendance_provider.dart';
 import '../../providers/lecture_provider.dart';
 import '../../providers/student_provider.dart';
 import '../../utils/app_strings.dart';
+import '../../utils/arabic_text.dart';
 import '../../utils/date_helpers.dart';
 import '../../widgets/app_bar_actions.dart';
 import '../../widgets/app_drawer.dart';
@@ -177,13 +178,13 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     final studentsById = {for (final student in students) student.id: student};
     final lecturesById = {for (final lecture in lectures) lecture.id: lecture};
     final filteredRecords = attendance.attendance;
-    final query = _search.text.trim().toLowerCase();
+    final query = normalizeSearchText(_search.text);
     final records = filteredRecords.where((record) {
       if (query.isEmpty) return true;
       final student = studentsById[record.studentId];
-      return '${student?.fullName ?? ''} ${student?.studentNumber ?? ''}'
-          .toLowerCase()
-          .contains(query);
+      return normalizeSearchText(
+        '${student?.fullName ?? ''} ${student?.studentNumber ?? ''}',
+      ).contains(query);
     }).toList();
     final loadStatus = attendance.loading && attendance.attendance.isEmpty
         ? LoadStatus.loading

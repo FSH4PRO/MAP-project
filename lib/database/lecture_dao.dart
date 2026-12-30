@@ -52,18 +52,17 @@ class LectureDao {
       conditions.add('l.lecture_date <= ?');
       args.add(dateTo);
     }
-    final where =
-        conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
+    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
     final rows = await db.rawQuery(
       '$_select $where ORDER BY l.lecture_date, l.start_time, l.id',
       args,
     );
     final lectures = rows.map(Lecture.fromMap).toList();
-    final needle = normalizeArabic(query?.trim() ?? '');
+    final needle = normalizeSearchText(query?.trim() ?? '');
     if (needle.isEmpty) return lectures;
 
     return lectures.where((lecture) {
-      final haystack = normalizeArabic(
+      final haystack = normalizeSearchText(
         '${lecture.subjectName ?? ''} ${lecture.sectionNumber ?? ''} '
         '${lecture.lectureDate} ${lecture.startTime} ${lecture.endTime} '
         '${lecture.topic ?? ''} ${lecture.instructorName ?? ''}',
@@ -79,8 +78,9 @@ class LectureDao {
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final instructorFilter =
-        instructorId == null ? '' : 'AND sec.instructor_id = ?';
+    final instructorFilter = instructorId == null
+        ? ''
+        : 'AND sec.instructor_id = ?';
     final rows = await db.rawQuery(
       '''
       SELECT COUNT(*)
@@ -100,8 +100,7 @@ class LectureDao {
   }) async {
     final db = await _db(executor);
     final where = instructorId == null ? '' : 'WHERE sec.instructor_id = ?';
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT DISTINCT sub.id AS id,
              sub.subject_code || ' · ' || sub.subject_name AS label
       FROM lectures l
@@ -109,9 +108,7 @@ class LectureDao {
       JOIN subjects sub ON sub.id = sec.subject_id
       $where
       ORDER BY sub.subject_code COLLATE NOCASE, sub.subject_name COLLATE NOCASE
-      ''',
-      instructorId == null ? const [] : [instructorId],
-    );
+      ''', instructorId == null ? const [] : [instructorId]);
     return rows
         .map((row) => FilterOption(row['id'] as int, row['label'] as String))
         .toList();
@@ -122,16 +119,14 @@ class LectureDao {
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT DISTINCT i.id AS id, u.full_name AS label
       FROM lectures l
       JOIN sections sec ON sec.id = l.section_id
       JOIN instructors i ON i.id = sec.instructor_id
       JOIN users u ON u.id = i.user_id
       ORDER BY u.full_name COLLATE NOCASE
-      ''',
-    );
+      ''');
     return rows
         .map((row) => FilterOption(row['id'] as int, row['label'] as String))
         .toList();
@@ -167,7 +162,8 @@ class LectureDao {
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final count = Sqflite.firstIntValue(
+    final count =
+        Sqflite.firstIntValue(
           await db.rawQuery(
             '''
             SELECT COUNT(*) FROM lectures
@@ -200,7 +196,8 @@ class LectureDao {
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final count = Sqflite.firstIntValue(
+    final count =
+        Sqflite.firstIntValue(
           await db.rawQuery(
             '''
             SELECT COUNT(*)
@@ -229,7 +226,8 @@ class LectureDao {
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final count = Sqflite.firstIntValue(
+    final count =
+        Sqflite.firstIntValue(
           await db.rawQuery(
             'SELECT COUNT(*) FROM attendance WHERE lecture_id = ?',
             [lectureId],

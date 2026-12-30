@@ -30,7 +30,7 @@ class StudentDao {
     bool includeInactive = true,
     DatabaseExecutor? executor,
   }) async {
-    final needle = normalizeArabic(normalizeDigits(query.trim()));
+    final needle = normalizeSearchText(query.trim());
     final all = await findAll(
       includeInactive: includeInactive,
       executor: executor,
@@ -38,8 +38,8 @@ class StudentDao {
     if (needle.isEmpty) return all;
     final terms = needle.split(RegExp(r'\s+')).where((term) => term.isNotEmpty);
     return all.where((student) {
-      final haystack = normalizeArabic(
-        normalizeDigits('${student.fullName} ${student.studentNumber}'),
+      final haystack = normalizeSearchText(
+        '${student.fullName} ${student.studentNumber}',
       );
       return terms.every(haystack.contains);
     }).toList();
