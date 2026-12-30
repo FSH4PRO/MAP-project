@@ -210,85 +210,87 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       ),
       drawer: const AppDrawer(),
       body: ResponsiveContent(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!widget.studentOnly)
-              DropdownButtonFormField<AttendanceReportGroup>(
-                initialValue: _group,
-                decoration: InputDecoration(
-                  labelText: AppStrings.reportGrouping,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              if (!widget.studentOnly)
+                DropdownButtonFormField<AttendanceReportGroup>(
+                  initialValue: _group,
+                  decoration: InputDecoration(
+                    labelText: AppStrings.reportGrouping,
+                  ),
+                  items: AttendanceReportGroup.values
+                      .map(
+                        (group) => DropdownMenuItem(
+                          value: group,
+                          child: Text(_groupLabel(group)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (group) {
+                    if (group == null) return;
+                    setState(() => _group = group);
+                    _load();
+                  },
                 ),
-                items: AttendanceReportGroup.values
-                    .map(
-                      (group) => DropdownMenuItem(
-                        value: group,
-                        child: Text(_groupLabel(group)),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (group) {
-                  if (group == null) return;
-                  setState(() => _group = group);
-                  _load();
-                },
-              ),
-            const SizedBox(height: 8),
-            if (options != null)
-              Card(
-                child: ExpansionTile(
-                  title: const Text(AppStrings.filters),
-                  leading: const Icon(Icons.tune),
-                  childrenPadding: const EdgeInsets.all(12),
-                  children: [_filters(options, session)],
+              const SizedBox(height: 8),
+              if (options != null)
+                Card(
+                  child: ExpansionTile(
+                    title: const Text(AppStrings.filters),
+                    leading: const Icon(Icons.tune),
+                    childrenPadding: const EdgeInsets.all(12),
+                    children: [_filters(options, session)],
+                  ),
                 ),
-              ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: AppStrings.searchReportRows,
-              ),
-            ),
-            if (report != null) ...[
-              const SizedBox(height: 10),
-              _SummaryCards(report: report),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  AppStrings.attendanceRateExplanation,
-                  style: Theme.of(context).textTheme.bodySmall,
+              const SizedBox(height: 8),
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: AppStrings.searchReportRows,
                 ),
               ),
-            ],
-            if (provider.error != null && report != null)
-              Text(
-                provider.error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: StatusView(
+              if (report != null) ...[
+                const SizedBox(height: 10),
+                _SummaryCards(report: report),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    AppStrings.attendanceRateExplanation,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+              if (provider.error != null && report != null)
+                Text(
+                  provider.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              const SizedBox(height: 8),
+              StatusView(
                 status: status,
                 emptyMessage: AppStrings.noReportMatches,
                 errorMessage: provider.error,
                 onRetry: _load,
-                child: RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.separated(
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (context, index) => _ReportRowCard(
-                      row: rows[index],
-                      label: _reportRowLabel(rows[index], report!.group),
-                    ),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < rows.length; index++) ...[
+                      if (index > 0) const SizedBox(height: 6),
+                      _ReportRowCard(
+                        row: rows[index],
+                        label: _reportRowLabel(rows[index], report!.group),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -103,9 +103,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       _syncExisting(provider.attendance);
       _initializedStatuses = true;
     }
-    final roster = rosterLoadedForLecture
-        ? provider.roster
-        : const <Student>[];
+    final roster = rosterLoadedForLecture ? provider.roster : const <Student>[];
     final currentLectureFailed =
         provider.rosterLectureId == widget.lecture.id &&
         !provider.loading &&
@@ -118,7 +116,8 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         : roster.isEmpty
         ? LoadStatus.empty
         : LoadStatus.success;
-    final canSave = rosterLoadedForLecture &&
+    final canSave =
+        rosterLoadedForLecture &&
         roster.isNotEmpty &&
         !provider.loading &&
         !provider.busy &&
@@ -135,16 +134,16 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       ),
       drawer: const AppDrawer(),
       floatingActionButton: FloatingActionButton.extended(
-              key: const ValueKey('take-attendance-save'),
-              onPressed: canSave ? () => _save(provider) : null,
-              icon: provider.busy || provider.loading
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-              label: const Text(AppStrings.saveAttendance),
-            ),
+        key: const ValueKey('take-attendance-save'),
+        onPressed: canSave ? () => _save(provider) : null,
+        icon: provider.busy || provider.loading
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.save_outlined),
+        label: const Text(AppStrings.saveAttendance),
+      ),
       body: ResponsiveContent(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -170,8 +169,16 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                   count: present,
                   icon: Icons.check_circle,
                 ),
-                _CountChip(label: AppStrings.late, count: late, icon: Icons.schedule),
-                _CountChip(label: AppStrings.absent, count: absent, icon: Icons.cancel),
+                _CountChip(
+                  label: AppStrings.late,
+                  count: late,
+                  icon: Icons.schedule,
+                ),
+                _CountChip(
+                  label: AppStrings.absent,
+                  count: absent,
+                  icon: Icons.cancel,
+                ),
                 _CountChip(
                   label: AppStrings.excused,
                   count: excused,
@@ -234,11 +241,10 @@ class _CountChip extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) =>
-      Chip(
-        avatar: Icon(icon, size: 18),
-        label: Text('$label: ${formatArabicNumber(count)}'),
-      );
+  Widget build(BuildContext context) => Chip(
+    avatar: Icon(icon, size: 18),
+    label: Text('$label: ${formatArabicNumber(count)}'),
+  );
 }
 
 class _StudentAttendanceTile extends StatelessWidget {
@@ -268,34 +274,63 @@ class _StudentAttendanceTile extends StatelessWidget {
             title: Text(student.fullName),
             subtitle: Text(student.studentNumber),
           ),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(
-                value: 'present',
-                label: Text(AppStrings.present),
-                icon: Icon(Icons.check),
-              ),
-              ButtonSegment(
-                value: 'late',
-                label: Text(AppStrings.late),
-                icon: Icon(Icons.schedule),
-              ),
-              ButtonSegment(
-                value: 'absent',
-                label: Text(AppStrings.absent),
-                icon: Icon(Icons.close),
-              ),
-              ButtonSegment(
-                value: 'excused',
-                label: Text(AppStrings.excused),
-                icon: Icon(Icons.info_outline),
-              ),
-            ],
-            selected: {status},
-            onSelectionChanged: enabled
-                ? (selection) => onChanged(selection.first)
-                : null,
-            showSelectedIcon: false,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 480) {
+                const choices = <(String, String, IconData)>[
+                  ('present', AppStrings.present, Icons.check),
+                  ('late', AppStrings.late, Icons.schedule),
+                  ('absent', AppStrings.absent, Icons.close),
+                  ('excused', AppStrings.excused, Icons.info_outline),
+                ];
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final choice in choices)
+                      ChoiceChip(
+                        avatar: Icon(choice.$3, size: 18),
+                        label: Text(choice.$2),
+                        selected: status == choice.$1,
+                        onSelected: enabled
+                            ? (selected) {
+                                if (selected) onChanged(choice.$1);
+                              }
+                            : null,
+                      ),
+                  ],
+                );
+              }
+              return SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(
+                    value: 'present',
+                    label: Text(AppStrings.present),
+                    icon: Icon(Icons.check),
+                  ),
+                  ButtonSegment(
+                    value: 'late',
+                    label: Text(AppStrings.late),
+                    icon: Icon(Icons.schedule),
+                  ),
+                  ButtonSegment(
+                    value: 'absent',
+                    label: Text(AppStrings.absent),
+                    icon: Icon(Icons.close),
+                  ),
+                  ButtonSegment(
+                    value: 'excused',
+                    label: Text(AppStrings.excused),
+                    icon: Icon(Icons.info_outline),
+                  ),
+                ],
+                selected: {status},
+                onSelectionChanged: enabled
+                    ? (selection) => onChanged(selection.first)
+                    : null,
+                showSelectedIcon: false,
+              );
+            },
           ),
         ],
       ),
