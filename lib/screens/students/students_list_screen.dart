@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../config/app_routes.dart';
 import '../../config/permissions.dart';
+import '../../errors/app_exception.dart';
 import '../../providers/student_provider.dart';
 import '../../services/session_context.dart';
 import '../../widgets/confirmation_dialog.dart';
@@ -78,6 +79,18 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
     if (!mounted) return;
     if (success) {
       await _reload();
+      if (!mounted) return;
+      final message = provider.lastDeleteResult == DeleteResult.deactivated
+          ? 'تم تعطيل الطالب لوجود سجلات مرتبطة به'
+          : 'تم حذف الطالب بنجاح';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      if (provider.warning != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(provider.warning!)));
+      }
       return;
     }
     final message = provider.error ?? 'تعذّر حذف الطالب';

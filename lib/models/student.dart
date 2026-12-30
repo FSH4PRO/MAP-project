@@ -1,4 +1,6 @@
 class Student {
+  static const _unset = Object();
+
   const Student({
     this.id,
     required this.studentNumber,
@@ -46,25 +48,33 @@ class Student {
   };
 
   Student copyWith({
-    int? id,
-    String? studentNumber,
-    String? fullName,
-    String? email,
-    String? phone,
-    String? department,
-    int? enrollmentYear,
-    bool? isActive,
-    String? createdAt,
+    Object? id = _unset,
+    Object? studentNumber = _unset,
+    Object? fullName = _unset,
+    Object? email = _unset,
+    Object? phone = _unset,
+    Object? department = _unset,
+    Object? enrollmentYear = _unset,
+    Object? isActive = _unset,
+    Object? createdAt = _unset,
   }) => Student(
-    id: id ?? this.id,
-    studentNumber: studentNumber ?? this.studentNumber,
-    fullName: fullName ?? this.fullName,
-    email: email ?? this.email,
-    phone: phone ?? this.phone,
-    department: department ?? this.department,
-    enrollmentYear: enrollmentYear ?? this.enrollmentYear,
-    isActive: isActive ?? this.isActive,
-    createdAt: createdAt ?? this.createdAt,
+    id: identical(id, _unset) ? this.id : id as int?,
+    studentNumber: identical(studentNumber, _unset)
+        ? this.studentNumber
+        : studentNumber as String,
+    fullName: identical(fullName, _unset) ? this.fullName : fullName as String,
+    email: identical(email, _unset) ? this.email : email as String?,
+    phone: identical(phone, _unset) ? this.phone : phone as String?,
+    department: identical(department, _unset)
+        ? this.department
+        : department as String?,
+    enrollmentYear: identical(enrollmentYear, _unset)
+        ? this.enrollmentYear
+        : enrollmentYear as int?,
+    isActive: identical(isActive, _unset) ? this.isActive : isActive as bool,
+    createdAt: identical(createdAt, _unset)
+        ? this.createdAt
+        : createdAt as String?,
   );
 }
 

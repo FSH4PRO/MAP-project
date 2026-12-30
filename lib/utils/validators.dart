@@ -38,16 +38,13 @@ String? phone(String? value) {
   final text = value?.trim() ?? '';
   if (text.isEmpty) return null;
 
-  final cleaned = text.replaceAll(RegExp(r'[^0-9+]'), '');
-  final digits = cleaned.replaceAll('+', '');
-  if (cleaned.length < 7 ||
-      cleaned.length > 15 ||
-      digits.length < 7 ||
-      digits.length > 15) {
-    return 'رقم الهاتف يجب أن يحتوي بين 7 و15 رقمًا';
-  }
-  if (!RegExp(r'^[+0-9 ]+$').hasMatch(text)) {
+  if (!RegExp(r'^\+?[0-9 ]+$').hasMatch(text)) {
     return 'رقم الهاتف يحتوي أحرفاً غير مسموح بها';
+  }
+
+  final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.length < 7 || digits.length > 15) {
+    return 'رقم الهاتف يجب أن يحتوي بين 7 و15 رقمًا';
   }
   return null;
 }
@@ -80,6 +77,9 @@ String? positiveInt(dynamic value, [String? label]) {
 String? yearRange(String? value) {
   final text = value?.trim() ?? '';
   if (text.isEmpty) return null;
+  if (!RegExp(r'^\d{4}$').hasMatch(text)) {
+    return 'السنة غير صالحة';
+  }
   final year = int.tryParse(text);
   if (year == null || year < 1900 || year > 2100) {
     return 'السنة غير صالحة';
@@ -90,6 +90,9 @@ String? yearRange(String? value) {
 String? studentNumber(String? value) {
   final text = value?.trim() ?? '';
   if (text.isEmpty) return 'رقم الطالب مطلوب';
+  if (text.length > 30) {
+    return 'رقم الطالب يجب ألا يتجاوز 30 حرفاً';
+  }
   if (!RegExp(r'^[A-Za-z0-9]+$').hasMatch(text)) {
     return 'رقم الطالب يسمح بأحرف وأرقام فقط';
   }
@@ -99,6 +102,9 @@ String? studentNumber(String? value) {
 String? subjectCode(String? value) {
   final text = value?.trim() ?? '';
   if (text.isEmpty) return 'رمز المادة مطلوب';
+  if (text.length > 30) {
+    return 'رمز المادة يجب ألا يتجاوز 30 حرفاً';
+  }
   if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(text)) {
     return 'رمز المادة يسمح بأحرف وأرقام وـ فقط';
   }

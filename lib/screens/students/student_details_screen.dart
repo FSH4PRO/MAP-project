@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/app_routes.dart';
+import '../../config/permissions.dart';
 import '../../models/student.dart';
 import '../../providers/student_provider.dart';
+import '../../services/session_context.dart';
 import '../../widgets/responsive_content.dart';
 
 class StudentDetailsScreen extends StatefulWidget {
@@ -18,11 +21,19 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.student.id != null) {
-        context.read<StudentProvider>().loadDetails(widget.student.id!);
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDetails());
+  }
+
+  @override
+  void didUpdateWidget(covariant StudentDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.student.id != widget.student.id) _loadDetails();
+  }
+
+  void _loadDetails() {
+    if (mounted && widget.student.id != null) {
+      context.read<StudentProvider>().loadDetails(widget.student.id!);
+    }
   }
 
   @override
@@ -76,19 +87,28 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                 label: 'الحالة',
                 value: student.isActive ? 'فعّال' : 'معطّل',
               ),
+              if (context.read<SessionContext>().can(Permission.viewReports))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.studentReport, arguments: student.id),
+                    icon: const Icon(Icons.assessment_outlined),
+                    label: const Text('عرض تقرير الطالب'),
+                  ),
+                ),
               const SizedBox(height: 8),
               Text(
                 'المواد المسجل فيها',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              if (provider.detailsLoading && provider.enrollments.isEmpty)
+              if (provider.enrollmentsLoading)
                 const Center(child: CircularProgressIndicator())
-              else if (provider.detailsError != null &&
-                  provider.enrollments.isEmpty &&
-                  provider.attendance.isEmpty)
+              else if (provider.enrollmentsError != null)
                 _RetryMessage(
-                  message: provider.detailsError!,
+                  message: provider.enrollmentsError!,
                   onRetry: () =>
                       context.read<StudentProvider>().loadDetails(student.id!),
                 )
@@ -120,8 +140,14 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              if (provider.detailsLoading && provider.attendance.isEmpty)
+              if (provider.attendanceLoading)
                 const Center(child: CircularProgressIndicator())
+              else if (provider.attendanceError != null)
+                _RetryMessage(
+                  message: provider.attendanceError!,
+                  onRetry: () =>
+                      context.read<StudentProvider>().loadDetails(student.id!),
+                )
               else if (provider.attendance.isEmpty)
                 const Card(
                   child: ListTile(title: Text('لا يوجد سجل حضور لهذا الطالب')),
@@ -137,18 +163,6 @@ class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
                         '${record.topic?.isNotEmpty == true ? ' • ${record.topic}' : ''}',
                       ),
                       trailing: Text(_attendanceLabel(record.status)),
-                    ),
-                  ),
-                ),
-              if (provider.detailsError != null &&
-                  (provider.enrollments.isNotEmpty ||
-                      provider.attendance.isNotEmpty))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: _RetryMessage(
-                    message: provider.detailsError!,
-                    onRetry: () => context.read<StudentProvider>().loadDetails(
-                      student.id!,
                     ),
                   ),
                 ),

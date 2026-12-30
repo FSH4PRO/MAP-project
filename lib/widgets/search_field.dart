@@ -20,17 +20,34 @@ class SearchField extends StatefulWidget {
 
 class _SearchFieldState extends State<SearchField> {
   Timer? _debounceTimer;
-  late final TextEditingController _controller;
+  late TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
     _controller = widget.controller ?? TextEditingController();
+    _controller.addListener(_handleControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant SearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?.removeListener(_handleControllerChanged);
+      if (oldWidget.controller == null) _controller.dispose();
+      _controller = widget.controller ?? TextEditingController();
+      _controller.addListener(_handleControllerChanged);
+    }
+  }
+
+  void _handleControllerChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    _controller.removeListener(_handleControllerChanged);
     if (widget.controller == null) {
       _controller.dispose();
     }
@@ -41,6 +58,7 @@ class _SearchFieldState extends State<SearchField> {
     final value = _controller.text;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
       widget.onSearch?.call(value);
     });
   }
@@ -56,8 +74,10 @@ class _SearchFieldState extends State<SearchField> {
             ? null
             : IconButton(
                 onPressed: () {
+                  _debounceTimer?.cancel();
+                  _debounceTimer = null;
                   _controller.clear();
-                  widget.onSearch?.call('');
+                  if (mounted) widget.onSearch?.call('');
                 },
                 icon: const Icon(Icons.clear),
               ),
