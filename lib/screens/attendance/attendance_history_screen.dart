@@ -151,24 +151,27 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     final students = context.watch<StudentProvider>().students;
     final lectureProvider = context.watch<LectureProvider>();
     final lectures = lectureProvider.lectures;
-    final displayedLectures = (lectureProvider.loading ||
-            lectureProvider.error != null
-        ? const <Lecture>[]
-        : lectures).where((lecture) {
-      if (_subjectId != null && lecture.subjectId != _subjectId) {
-        return false;
-      }
-      if (_from != null && lecture.lectureDate.compareTo(_date(_from)) < 0) {
-        return false;
-      }
-      if (_to != null && lecture.lectureDate.compareTo(_date(_to)) > 0) {
-        return false;
-      }
-      return true;
-    }).toList();
-    final selectedLectureId = displayedLectures.any(
-      (lecture) => lecture.id == _lectureId,
-    )
+    final displayedLectures =
+        (lectureProvider.loading || lectureProvider.error != null
+                ? const <Lecture>[]
+                : lectures)
+            .where((lecture) {
+              if (_subjectId != null && lecture.subjectId != _subjectId) {
+                return false;
+              }
+              if (_from != null &&
+                  lecture.lectureDate.compareTo(_date(_from)) < 0) {
+                return false;
+              }
+              if (_to != null &&
+                  lecture.lectureDate.compareTo(_date(_to)) > 0) {
+                return false;
+              }
+              return true;
+            })
+            .toList();
+    final selectedLectureId =
+        displayedLectures.any((lecture) => lecture.id == _lectureId)
         ? _lectureId
         : null;
     final studentsById = {for (final student in students) student.id: student};
@@ -226,22 +229,21 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 190),
-                    child: DropdownButtonFormField<int?>(
-                      key: const ValueKey('attendance-history-subject-filter'),
-                      initialValue: _subjectId,
-                      decoration: const InputDecoration(
-                        labelText: AppStrings.subject,
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          child: Text(AppStrings.allSubjects),
-                        ),
-                        ...context
-                            .watch<LectureProvider>()
-                            .subjectOptions
-                            .map(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 190),
+                        child: DropdownButtonFormField<int?>(
+                          key: const ValueKey(
+                            'attendance-history-subject-filter',
+                          ),
+                          initialValue: _subjectId,
+                          decoration: const InputDecoration(
+                            labelText: AppStrings.subject,
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              child: Text(AppStrings.allSubjects),
+                            ),
+                            ...context.watch<LectureProvider>().subjectOptions.map(
                               (subject) => DropdownMenuItem<int?>(
                                 key: ValueKey(
                                   'attendance-history-subject-option-${subject.id}',
@@ -253,107 +255,111 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                                 ),
                               ),
                             ),
-                      ],
-                      onChanged: (value) {
-                        setState(() => _subjectId = value);
-                        _applyFilters();
-                      },
-                    ),
-                  ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 190),
-                  child: DropdownButtonFormField<int?>(
-                    key: ValueKey(
-                      'attendance-history-lecture-filter-$_subjectId-$selectedLectureId',
-                    ),
-                    initialValue: selectedLectureId,
-                    decoration: InputDecoration(labelText: AppStrings.lecture),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        child: Text(AppStrings.allLectures),
-                      ),
-                      ...displayedLectures.map(
-                        (lecture) => DropdownMenuItem<int?>(
-                          key: ValueKey(
-                            'attendance-history-lecture-option-${lecture.id}',
-                          ),
-                          value: lecture.id,
-                          child: Text(
-                            '${lecture.subjectName ?? AppStrings.subject} · ${formatArabicDate(lecture.lectureDate)}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          ],
+                          onChanged: (value) {
+                            setState(() => _subjectId = value);
+                            _applyFilters();
+                          },
                         ),
                       ),
-                    ],
-                    onChanged: (value) {
-                      setState(() => _lectureId = value);
-                      _applyFilters();
-                    },
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 150),
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _status,
-                    decoration: InputDecoration(
-                      labelText: AppStrings.attendanceStatus,
-                    ),
-                    items: const [
-                      DropdownMenuItem<String?>(
-                        child: Text(AppStrings.allStatuses),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 190),
+                        child: DropdownButtonFormField<int?>(
+                          key: ValueKey(
+                            'attendance-history-lecture-filter-$_subjectId-$selectedLectureId',
+                          ),
+                          initialValue: selectedLectureId,
+                          decoration: InputDecoration(
+                            labelText: AppStrings.lecture,
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              child: Text(AppStrings.allLectures),
+                            ),
+                            ...displayedLectures.map(
+                              (lecture) => DropdownMenuItem<int?>(
+                                key: ValueKey(
+                                  'attendance-history-lecture-option-${lecture.id}',
+                                ),
+                                value: lecture.id,
+                                child: Text(
+                                  '${lecture.subjectName ?? AppStrings.subject} · ${formatArabicDate(lecture.lectureDate)}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            setState(() => _lectureId = value);
+                            _applyFilters();
+                          },
+                        ),
                       ),
-                      DropdownMenuItem(
-                        value: 'present',
-                        child: Text(AppStrings.present),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 150),
+                        child: DropdownButtonFormField<String?>(
+                          initialValue: _status,
+                          decoration: InputDecoration(
+                            labelText: AppStrings.attendanceStatus,
+                          ),
+                          items: const [
+                            DropdownMenuItem<String?>(
+                              child: Text(AppStrings.allStatuses),
+                            ),
+                            DropdownMenuItem(
+                              value: 'present',
+                              child: Text(AppStrings.present),
+                            ),
+                            DropdownMenuItem(
+                              value: 'absent',
+                              child: Text(AppStrings.absent),
+                            ),
+                            DropdownMenuItem(
+                              value: 'late',
+                              child: Text(AppStrings.late),
+                            ),
+                            DropdownMenuItem(
+                              value: 'excused',
+                              child: Text(AppStrings.excused),
+                            ),
+                          ],
+                          onChanged: (value) {
+                            setState(() => _status = value);
+                            _applyFilters();
+                          },
+                        ),
                       ),
-                      DropdownMenuItem(
-                        value: 'absent',
-                        child: Text(AppStrings.absent),
+                      OutlinedButton.icon(
+                        key: const ValueKey('attendance-history-from-date'),
+                        onPressed: () => _pickDate(start: true),
+                        icon: const Icon(Icons.calendar_today),
+                        label: Text(
+                          _from == null
+                              ? AppStrings.fromDate
+                              : _displayDate(_from),
+                        ),
                       ),
-                      DropdownMenuItem(
-                        value: 'late',
-                        child: Text(AppStrings.late),
+                      OutlinedButton.icon(
+                        onPressed: () => _pickDate(start: false),
+                        icon: const Icon(Icons.event),
+                        label: Text(
+                          _to == null ? AppStrings.toDate : _displayDate(_to),
+                        ),
                       ),
-                      DropdownMenuItem(
-                        value: 'excused',
-                        child: Text(AppStrings.excused),
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _search.clear();
+                            _lectureId = null;
+                            _subjectId = null;
+                            _status = null;
+                            _from = null;
+                            _to = null;
+                          });
+                          _applyFilters();
+                        },
+                        child: const Text(AppStrings.clearFilters),
                       ),
-                    ],
-                    onChanged: (value) {
-                      setState(() => _status = value);
-                      _applyFilters();
-                    },
-                  ),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey('attendance-history-from-date'),
-                  onPressed: () => _pickDate(start: true),
-                  icon: const Icon(Icons.calendar_today),
-                  label: Text(
-                    _from == null ? AppStrings.fromDate : _displayDate(_from),
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _pickDate(start: false),
-                  icon: const Icon(Icons.event),
-                  label: Text(
-                    _to == null ? AppStrings.toDate : _displayDate(_to),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _search.clear();
-                      _lectureId = null;
-                      _subjectId = null;
-                      _status = null;
-                      _from = null;
-                      _to = null;
-                    });
-                    _applyFilters();
-                  },
-                  child: const Text(AppStrings.clearFilters),
-                ),
                     ],
                   ),
                 ],
@@ -368,11 +374,21 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                     spacing: 16,
                     runSpacing: 8,
                     children: [
-                      Text('${AppStrings.total} ${formatArabicNumber(stats.total)}'),
-                      Text('${AppStrings.present} ${formatArabicNumber(stats.present)}'),
-                      Text('${AppStrings.late} ${formatArabicNumber(stats.late)}'),
-                      Text('${AppStrings.absent} ${formatArabicNumber(stats.absent)}'),
-                      Text('${AppStrings.excused} ${formatArabicNumber(stats.excused)}'),
+                      Text(
+                        '${AppStrings.total} ${formatArabicNumber(stats.total)}',
+                      ),
+                      Text(
+                        '${AppStrings.present} ${formatArabicNumber(stats.present)}',
+                      ),
+                      Text(
+                        '${AppStrings.late} ${formatArabicNumber(stats.late)}',
+                      ),
+                      Text(
+                        '${AppStrings.absent} ${formatArabicNumber(stats.absent)}',
+                      ),
+                      Text(
+                        '${AppStrings.excused} ${formatArabicNumber(stats.excused)}',
+                      ),
                       Text(
                         '${AppStrings.attendanceRate} ${formatArabicPercent(stats.attendanceRate * 100, fractionDigits: 0)}',
                       ),
@@ -386,8 +402,10 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                 flex: 1,
                 child: _SubjectLectureHistory(
                   lectures: displayedLectures
-                      .where((lecture) =>
-                          _lectureId == null || lecture.id == _lectureId)
+                      .where(
+                        (lecture) =>
+                            _lectureId == null || lecture.id == _lectureId,
+                      )
                       .toList(),
                   records: filteredRecords,
                 ),
@@ -418,10 +436,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                                 '${AppStrings.student} ${formatArabicNumber(record.studentId)}',
                           ),
                           subtitle: Text(
-                            '${student?.studentNumber ?? ''} · ${lecture?.subjectName ?? '${AppStrings.lecture} ${formatArabicNumber(record.lectureId)}'} · ${lecture == null ? '' : formatArabicDate(lecture.lectureDate)}',
-                          ),
-                          trailing: Chip(
-                            label: Text(_statusLabel(record.attendanceStatus)),
+                            '${student?.studentNumber ?? ''} · ${lecture?.subjectName ?? '${AppStrings.lecture} ${formatArabicNumber(record.lectureId)}'} · ${lecture == null ? '' : formatArabicDate(lecture.lectureDate)} · ${_statusLabel(record.attendanceStatus)}',
                           ),
                         ),
                       );
@@ -438,10 +453,7 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
 }
 
 class _SubjectLectureHistory extends StatelessWidget {
-  const _SubjectLectureHistory({
-    required this.lectures,
-    required this.records,
-  });
+  const _SubjectLectureHistory({required this.lectures, required this.records});
 
   final List<Lecture> lectures;
   final List<Attendance> records;

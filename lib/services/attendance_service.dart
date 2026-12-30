@@ -112,6 +112,21 @@ class AttendanceService {
         );
         _ensureLectureOpen(lectureSection);
         _authorizeSection(lectureSection);
+        final activeRoster = await _attendance.findActiveStudentsForLecture(
+          lectureId,
+          executor: txn,
+        );
+        final rosterIds = activeRoster
+            .where((student) => student.id != null)
+            .map((student) => student.id!)
+            .toSet();
+        final recordIds = records.map((record) => record.studentId).toSet();
+        if (rosterIds.length != recordIds.length ||
+            !rosterIds.containsAll(recordIds)) {
+          throw const ValidationException(
+            'يجب تحديد حالة حضور جميع طلاب الشعبة المسجلين فقط',
+          );
+        }
         for (final record in records) {
           await _validateStudentEnrollment(
             record.studentId,
@@ -131,7 +146,7 @@ class AttendanceService {
               record.copyWith(
                 id: null,
                 recordedBy: _session.user?.id,
-                recordedAt: null,
+                recordedAt: DateTime.now().toIso8601String(),
               ),
               executor: txn,
             );
@@ -139,13 +154,14 @@ class AttendanceService {
             await _attendance.update(
               record.copyWith(
                 id: old.id,
-                recordedBy: old.recordedBy,
-                recordedAt: old.recordedAt,
+                recordedBy: _session.user?.id,
+                recordedAt: DateTime.now().toIso8601String(),
               ),
               executor: txn,
             );
           }
         }
+        await _attendance.setLectureCompleted(lectureId, executor: txn);
       });
     } catch (e) {
       throw DbErrors.translate(e);
@@ -297,8 +313,8 @@ class AttendanceService {
 
         await _attendance.update(
           attendance.copyWith(
-            recordedBy: existing.recordedBy,
-            recordedAt: existing.recordedAt,
+            recordedBy: _session.user?.id,
+            recordedAt: DateTime.now().toIso8601String(),
           ),
           executor: txn,
         );

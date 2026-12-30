@@ -210,85 +210,86 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
       ),
       drawer: const AppDrawer(),
       body: ResponsiveContent(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!widget.studentOnly)
-              DropdownButtonFormField<AttendanceReportGroup>(
-                initialValue: _group,
-                decoration: InputDecoration(
-                  labelText: AppStrings.reportGrouping,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              if (!widget.studentOnly)
+                DropdownButtonFormField<AttendanceReportGroup>(
+                  initialValue: _group,
+                  decoration: InputDecoration(
+                    labelText: AppStrings.reportGrouping,
+                  ),
+                  items: AttendanceReportGroup.values
+                      .map(
+                        (group) => DropdownMenuItem(
+                          value: group,
+                          child: Text(_groupLabel(group)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (group) {
+                    if (group == null) return;
+                    setState(() => _group = group);
+                    _load();
+                  },
                 ),
-                items: AttendanceReportGroup.values
-                    .map(
-                      (group) => DropdownMenuItem(
-                        value: group,
-                        child: Text(_groupLabel(group)),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (group) {
-                  if (group == null) return;
-                  setState(() => _group = group);
-                  _load();
-                },
-              ),
-            const SizedBox(height: 8),
-            if (options != null)
-              Card(
-                child: ExpansionTile(
-                  title: const Text(AppStrings.filters),
-                  leading: const Icon(Icons.tune),
-                  childrenPadding: const EdgeInsets.all(12),
-                  children: [_filters(options, session)],
+              const SizedBox(height: 8),
+              if (options != null)
+                Card(
+                  child: ExpansionTile(
+                    title: const Text(AppStrings.filters),
+                    leading: const Icon(Icons.tune),
+                    childrenPadding: const EdgeInsets.all(12),
+                    children: [_filters(options, session)],
+                  ),
                 ),
-              ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: AppStrings.searchReportRows,
-              ),
-            ),
-            if (report != null) ...[
-              const SizedBox(height: 10),
-              _SummaryCards(report: report),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  AppStrings.attendanceRateExplanation,
-                  style: Theme.of(context).textTheme.bodySmall,
+              const SizedBox(height: 8),
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: AppStrings.searchReportRows,
                 ),
               ),
-            ],
-            if (provider.error != null && report != null)
-              Text(
-                provider.error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: StatusView(
+              if (report != null) ...[
+                const SizedBox(height: 10),
+                _SummaryCards(report: report),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    AppStrings.attendanceRateExplanation,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+              if (provider.error != null && report != null)
+                Text(
+                  provider.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              const SizedBox(height: 8),
+              StatusView(
                 status: status,
                 emptyMessage: AppStrings.noReportMatches,
                 errorMessage: provider.error,
                 onRetry: _load,
-                child: RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.separated(
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (context, index) => _ReportRowCard(
-                      row: rows[index],
-                      label: _reportRowLabel(rows[index], report!.group),
-                    ),
-                  ),
+                child: Column(
+                  children: [
+                    for (var index = 0; index < rows.length; index++) ...[
+                      if (index > 0) const SizedBox(height: 6),
+                      _ReportRowCard(
+                        row: rows[index],
+                        label: _reportRowLabel(rows[index], report!.group),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -296,92 +297,135 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
 
   Widget _filters(AttendanceReportOptions? options, SessionContext session) {
     if (options == null) return const SizedBox.shrink();
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _optionDropdown(
-          AppStrings.student,
-          AppStrings.allStudents,
-          options.students,
-          _studentId,
-          (value) => _studentId = value,
-        ),
-        if (session.can(Permission.viewInstructors))
-          _optionDropdown(
-            AppStrings.instructor,
-            AppStrings.allInstructors,
-            options.instructors,
-            _instructorId,
-            (value) => _instructorId = value,
-          ),
-        _optionDropdown(
-          AppStrings.subject,
-          AppStrings.allSubjects,
-          options.subjects,
-          _subjectId,
-          (value) => _subjectId = value,
-        ),
-        _optionDropdown(
-          AppStrings.section,
-          AppStrings.allSections,
-          options.sections,
-          _sectionId,
-          (value) => _sectionId = value,
-        ),
-        _optionDropdown(
-          AppStrings.lecture,
-          AppStrings.allLectures,
-          options.lectures,
-          _lectureId,
-          (value) => _lectureId = value,
-        ),
-        DropdownButton<String?>(
-          value: _status,
-          hint: const Text(AppStrings.anyStatus),
-          items: const [
-            DropdownMenuItem<String?>(child: Text(AppStrings.anyStatus)),
-            DropdownMenuItem(value: 'present', child: Text(AppStrings.present)),
-            DropdownMenuItem(value: 'absent', child: Text(AppStrings.absent)),
-            DropdownMenuItem(value: 'late', child: Text(AppStrings.late)),
-            DropdownMenuItem(value: 'excused', child: Text(AppStrings.excused)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fieldWidth = constraints.maxWidth < 260
+            ? constraints.maxWidth
+            : 260.0;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _optionDropdown(
+              AppStrings.student,
+              AppStrings.allStudents,
+              options.students,
+              _studentId,
+              (value) => _studentId = value,
+              width: fieldWidth,
+            ),
+            if (session.can(Permission.viewInstructors))
+              _optionDropdown(
+                AppStrings.instructor,
+                AppStrings.allInstructors,
+                options.instructors,
+                _instructorId,
+                (value) => _instructorId = value,
+                width: fieldWidth,
+              ),
+            _optionDropdown(
+              AppStrings.subject,
+              AppStrings.allSubjects,
+              options.subjects,
+              _subjectId,
+              (value) => _subjectId = value,
+              width: fieldWidth,
+            ),
+            _optionDropdown(
+              AppStrings.section,
+              AppStrings.allSections,
+              options.sections,
+              _sectionId,
+              (value) => _sectionId = value,
+              width: fieldWidth,
+            ),
+            _optionDropdown(
+              AppStrings.lecture,
+              AppStrings.allLectures,
+              options.lectures,
+              _lectureId,
+              (value) => _lectureId = value,
+              width: fieldWidth,
+            ),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: fieldWidth),
+              child: DropdownButton<String?>(
+                isExpanded: true,
+                value: _status,
+                hint: const Text(
+                  AppStrings.anyStatus,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                items: const [
+                  DropdownMenuItem<String?>(
+                    child: Text(
+                      AppStrings.anyStatus,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: 'present',
+                    child: Text(AppStrings.present),
+                  ),
+                  DropdownMenuItem(
+                    value: 'absent',
+                    child: Text(AppStrings.absent),
+                  ),
+                  DropdownMenuItem(value: 'late', child: Text(AppStrings.late)),
+                  DropdownMenuItem(
+                    value: 'excused',
+                    child: Text(AppStrings.excused),
+                  ),
+                ],
+                onChanged: (value) {
+                  setState(() => _status = value);
+                  _load();
+                },
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _pickDate(start: true),
+              icon: const Icon(Icons.calendar_today),
+              label: Text(
+                _fromDate == null
+                    ? AppStrings.fromDate
+                    : _displayDate(_fromDate),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => _pickDate(start: false),
+              icon: const Icon(Icons.event),
+              label: Text(
+                _toDate == null ? AppStrings.toDate : _displayDate(_toDate),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _fromDate = _toDate = null;
+                  _studentId = _instructorId = _subjectId = _sectionId =
+                      _lectureId = null;
+                  _status = null;
+                });
+                _load();
+              },
+              child: const Text(
+                AppStrings.clearFilters,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            FilledButton.tonal(
+              onPressed: _load,
+              child: const Text(
+                AppStrings.applyFilters,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
-          onChanged: (value) {
-            setState(() => _status = value);
-            _load();
-          },
-        ),
-        OutlinedButton.icon(
-          onPressed: () => _pickDate(start: true),
-          icon: const Icon(Icons.calendar_today),
-          label: Text(
-            _fromDate == null ? AppStrings.fromDate : _displayDate(_fromDate),
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => _pickDate(start: false),
-          icon: const Icon(Icons.event),
-          label: Text(
-            _toDate == null ? AppStrings.toDate : _displayDate(_toDate),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            setState(() {
-              _fromDate = _toDate = null;
-              _studentId = _instructorId = _subjectId = _sectionId =
-                  _lectureId = null;
-              _status = null;
-            });
-            _load();
-          },
-          child: const Text(AppStrings.clearFilters),
-        ),
-        FilledButton.tonal(
-          onPressed: _load,
-          child: const Text(AppStrings.applyFilters),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -390,14 +434,18 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     String allLabel,
     List<ReportOption> options,
     int? selected,
-    ValueChanged<int?> setValue,
-  ) => ConstrainedBox(
-    constraints: const BoxConstraints(minWidth: 170, maxWidth: 260),
+    ValueChanged<int?> setValue, {
+    required double width,
+  }) => SizedBox(
+    width: width,
     child: DropdownButtonFormField<int?>(
+      isExpanded: true,
       initialValue: selected,
       decoration: InputDecoration(labelText: label),
       items: [
-        DropdownMenuItem<int?>(child: Text(allLabel)),
+        DropdownMenuItem<int?>(
+          child: Text(allLabel, overflow: TextOverflow.ellipsis),
+        ),
         ...options.map(
           (option) => DropdownMenuItem<int?>(
             value: option.id,
@@ -445,7 +493,7 @@ class _SummaryCards extends StatelessWidget {
       _Metric(AppStrings.late, formatArabicNumber(report.late), Icons.schedule),
       _Metric(
         AppStrings.attendanceRate,
-        formatArabicPercent(report.attendancePercentage),
+        report.attendancePercentageText,
         Icons.trending_up,
       ),
       _Metric(
@@ -464,22 +512,29 @@ class _Metric extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 150,
-    child: Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20),
-            const SizedBox(height: 6),
-            Text(value, style: Theme.of(context).textTheme.titleLarge),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth < 158
+          ? (constraints.maxWidth - 8).clamp(0.0, 150.0)
+          : 150.0;
+      return SizedBox(
+        width: width,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, size: 20),
+                const SizedBox(height: 6),
+                Text(value, style: Theme.of(context).textTheme.titleLarge),
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -508,7 +563,7 @@ class _ReportRowCard extends StatelessWidget {
                 '${AppStrings.present} ${formatArabicNumber(row.present)} · ${AppStrings.absent} ${formatArabicNumber(row.absent)} · ${AppStrings.late} ${formatArabicNumber(row.late)} · ${AppStrings.excused} ${formatArabicNumber(row.excused)}',
               ),
               Text(
-                '${AppStrings.attendanceRate} ${formatArabicPercent(row.attendancePercentage)}',
+                '${AppStrings.attendanceRate} ${row.attendancePercentageText}',
               ),
               Text(
                 '${AppStrings.absencePercentage} ${formatArabicPercent(row.absencePercentage)}',

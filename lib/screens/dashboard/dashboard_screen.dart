@@ -175,7 +175,11 @@ class _StatisticsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = <({String label, int? value, IconData icon})>[
-      (label: AppStrings.totalStudents, value: snapshot?.totalStudents, icon: Icons.groups),
+      (
+        label: AppStrings.totalStudents,
+        value: snapshot?.totalStudents,
+        icon: Icons.groups,
+      ),
       (
         label: AppStrings.totalInstructors,
         value: snapshot?.totalInstructors,
@@ -191,7 +195,11 @@ class _StatisticsGrid extends StatelessWidget {
         value: snapshot?.totalSections,
         icon: Icons.view_list,
       ),
-      (label: AppStrings.totalLectures, value: snapshot?.totalLectures, icon: Icons.event),
+      (
+        label: AppStrings.totalLectures,
+        value: snapshot?.totalLectures,
+        icon: Icons.event,
+      ),
       (
         label: AppStrings.totalEnrollments,
         value: snapshot?.totalEnrollments,
@@ -287,13 +295,15 @@ class _AttendanceSummaryCard extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  '${summary.attendancePercentage.toStringAsFixed(1)}%',
-                  style: Theme.of(context).textTheme.displaySmall,
-                ),
+              Text(
+                '${summary.attendancePercentage.toStringAsFixed(1)}%',
+                style: Theme.of(context).textTheme.displaySmall,
               ),
               Text(
                 '${formatArabicNumber(summary.expectedSessions)} ${AppStrings.expectedSessions}',
@@ -310,11 +320,19 @@ class _AttendanceSummaryCard extends StatelessWidget {
             spacing: 16,
             runSpacing: 8,
             children: [
-              Text('${AppStrings.present} ${formatArabicNumber(summary.present)}'),
-              Text('${AppStrings.absent} ${formatArabicNumber(summary.absent)}'),
+              Text(
+                '${AppStrings.present} ${formatArabicNumber(summary.present)}',
+              ),
+              Text(
+                '${AppStrings.absent} ${formatArabicNumber(summary.absent)}',
+              ),
               Text('${AppStrings.late} ${formatArabicNumber(summary.late)}'),
-              Text('${AppStrings.excused} ${formatArabicNumber(summary.excused)}'),
-              Text('${AppStrings.recorded} ${formatArabicNumber(summary.totalRecords)}'),
+              Text(
+                '${AppStrings.excused} ${formatArabicNumber(summary.excused)}',
+              ),
+              Text(
+                '${AppStrings.recorded} ${formatArabicNumber(summary.totalRecords)}',
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -345,21 +363,48 @@ class _TrendCard extends StatelessWidget {
             for (final point in points)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(
-                  children: [
-                    SizedBox(width: 110, child: Text(formatArabicMonth(point.month))),
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: (point.percentage / 100).clamp(0, 1),
-                        minHeight: 10,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 420;
+                    final month = Text(formatArabicMonth(point.month));
+                    final progress = LinearProgressIndicator(
+                      value: (point.percentage / 100).clamp(0, 1),
+                      minHeight: 10,
+                    );
+                    final percent = SizedBox(
+                      width: compact ? null : 52,
+                      child: Text(
+                        formatArabicPercent(
+                          point.percentage,
+                          fractionDigits: 0,
+                        ),
+                        textAlign: TextAlign.end,
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      width: 52,
-                      child: Text(formatArabicPercent(point.percentage, fractionDigits: 0)),
-                    ),
-                  ],
+                    );
+                    if (compact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: month),
+                              percent,
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          progress,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        SizedBox(width: 110, child: month),
+                        Expanded(child: progress),
+                        const SizedBox(width: 10),
+                        percent,
+                      ],
+                    );
+                  },
                 ),
               ),
             const SizedBox(height: 6),
@@ -400,9 +445,7 @@ class _RecentLecturesCard extends StatelessWidget {
               subtitle: Text(
                 '${formatArabicDate(items[index].lectureDate)} · ${items[index].startTime}–${items[index].endTime}',
               ),
-              trailing: Text(
-                _lectureStatus(items[index].status),
-              ),
+              trailing: Text(_lectureStatus(items[index].status)),
             ),
           ],
         ],
@@ -429,9 +472,8 @@ class _RecentAttendanceCard extends StatelessWidget {
               leading: const CircleAvatar(child: Icon(Icons.person_outline)),
               title: Text(items[index].studentName),
               subtitle: Text(
-                '${items[index].studentNumber} · ${items[index].subjectName} · ${formatArabicDate(items[index].lectureDate)}',
+                '${items[index].studentNumber} · ${items[index].subjectName} · ${formatArabicDate(items[index].lectureDate)} · ${_status(items[index].status)}',
               ),
-              trailing: Chip(label: Text(_status(items[index].status))),
             ),
           ],
         ],

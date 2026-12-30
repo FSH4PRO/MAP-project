@@ -74,7 +74,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           (student) => Attendance(
             lectureId: lectureId,
             studentId: student.id!,
-            attendanceStatus: _statuses[student.id] ?? 'absent',
+            attendanceStatus: _statuses[student.id]!,
           ),
         )
         .toList();
@@ -103,9 +103,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       _syncExisting(provider.attendance);
       _initializedStatuses = true;
     }
-    final roster = rosterLoadedForLecture
-        ? provider.roster
-        : const <Student>[];
+    final roster = rosterLoadedForLecture ? provider.roster : const <Student>[];
     final currentLectureFailed =
         provider.rosterLectureId == widget.lecture.id &&
         !provider.loading &&
@@ -118,8 +116,12 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         : roster.isEmpty
         ? LoadStatus.empty
         : LoadStatus.success;
-    final canSave = rosterLoadedForLecture &&
+    final canSave =
+        rosterLoadedForLecture &&
         roster.isNotEmpty &&
+        roster.every(
+          (student) => student.id != null && _statuses.containsKey(student.id),
+        ) &&
         !provider.loading &&
         !provider.busy &&
         provider.error == null;
@@ -135,16 +137,16 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
       ),
       drawer: const AppDrawer(),
       floatingActionButton: FloatingActionButton.extended(
-              key: const ValueKey('take-attendance-save'),
-              onPressed: canSave ? () => _save(provider) : null,
-              icon: provider.busy || provider.loading
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-              label: const Text(AppStrings.saveAttendance),
-            ),
+        key: const ValueKey('take-attendance-save'),
+        onPressed: canSave ? () => _save(provider) : null,
+        icon: provider.busy || provider.loading
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.save_outlined),
+        label: const Text(AppStrings.saveAttendance),
+      ),
       body: ResponsiveContent(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,13 +167,47 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
+                FilledButton.tonalIcon(
+                  onPressed: !provider.busy
+                      ? () => setState(() {
+                          for (final student in roster) {
+                            if (student.id != null) {
+                              _statuses[student.id!] = 'present';
+                            }
+                          }
+                        })
+                      : null,
+                  icon: const Icon(Icons.done_all),
+                  label: const Text('الكل حاضر'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: !provider.busy
+                      ? () => setState(() {
+                          for (final student in roster) {
+                            if (student.id != null) {
+                              _statuses[student.id!] = 'absent';
+                            }
+                          }
+                        })
+                      : null,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('الكل غائب'),
+                ),
                 _CountChip(
                   label: AppStrings.present,
                   count: present,
                   icon: Icons.check_circle,
                 ),
-                _CountChip(label: AppStrings.late, count: late, icon: Icons.schedule),
-                _CountChip(label: AppStrings.absent, count: absent, icon: Icons.cancel),
+                _CountChip(
+                  label: AppStrings.late,
+                  count: late,
+                  icon: Icons.schedule,
+                ),
+                _CountChip(
+                  label: AppStrings.absent,
+                  count: absent,
+                  icon: Icons.cancel,
+                ),
                 _CountChip(
                   label: AppStrings.excused,
                   count: excused,
@@ -234,11 +270,10 @@ class _CountChip extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) =>
-      Chip(
-        avatar: Icon(icon, size: 18),
-        label: Text('$label: ${formatArabicNumber(count)}'),
-      );
+  Widget build(BuildContext context) => Chip(
+    avatar: Icon(icon, size: 18),
+    label: Text('$label: ${formatArabicNumber(count)}'),
+  );
 }
 
 class _StudentAttendanceTile extends StatelessWidget {
@@ -268,34 +303,43 @@ class _StudentAttendanceTile extends StatelessWidget {
             title: Text(student.fullName),
             subtitle: Text(student.studentNumber),
           ),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(
-                value: 'present',
-                label: Text(AppStrings.present),
-                icon: Icon(Icons.check),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text(AppStrings.present),
+                avatar: const Icon(Icons.check, size: 18),
+                selected: status == 'present',
+                onSelected: enabled
+                    ? (selected) => selected ? onChanged('present') : null
+                    : null,
               ),
-              ButtonSegment(
-                value: 'late',
-                label: Text(AppStrings.late),
-                icon: Icon(Icons.schedule),
+              ChoiceChip(
+                label: const Text(AppStrings.late),
+                avatar: const Icon(Icons.schedule, size: 18),
+                selected: status == 'late',
+                onSelected: enabled
+                    ? (selected) => selected ? onChanged('late') : null
+                    : null,
               ),
-              ButtonSegment(
-                value: 'absent',
-                label: Text(AppStrings.absent),
-                icon: Icon(Icons.close),
+              ChoiceChip(
+                label: const Text(AppStrings.absent),
+                avatar: const Icon(Icons.close, size: 18),
+                selected: status == 'absent',
+                onSelected: enabled
+                    ? (selected) => selected ? onChanged('absent') : null
+                    : null,
               ),
-              ButtonSegment(
-                value: 'excused',
-                label: Text(AppStrings.excused),
-                icon: Icon(Icons.info_outline),
+              ChoiceChip(
+                label: const Text(AppStrings.excused),
+                avatar: const Icon(Icons.info_outline, size: 18),
+                selected: status == 'excused',
+                onSelected: enabled
+                    ? (selected) => selected ? onChanged('excused') : null
+                    : null,
               ),
             ],
-            selected: {status},
-            onSelectionChanged: enabled
-                ? (selection) => onChanged(selection.first)
-                : null,
-            showSelectedIcon: false,
           ),
         ],
       ),

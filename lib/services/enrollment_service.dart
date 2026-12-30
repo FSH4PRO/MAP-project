@@ -15,11 +15,11 @@ class EnrollmentService {
     required SectionDao sectionDao,
     required DatabaseHelper db,
     required SessionContext session,
-  })  : _enrollments = enrollmentDao,
-        _students = studentDao,
-        _sections = sectionDao,
-        _db = db,
-        _session = session;
+  }) : _enrollments = enrollmentDao,
+       _students = studentDao,
+       _sections = sectionDao,
+       _db = db,
+       _session = session;
 
   final EnrollmentDao _enrollments;
   final StudentDao _students;
@@ -31,6 +31,32 @@ class EnrollmentService {
     _session.require(Permission.manageEnrollments);
     try {
       return await _enrollments.findForSection(sectionId);
+    } catch (e) {
+      throw DbErrors.translate(e);
+    }
+  }
+
+  /// Stable Student 4 contract for the active section roster.
+  Future<List<Enrollment>> forSection(
+    int sectionId, {
+    bool includeWithdrawn = false,
+  }) async {
+    _session.require(Permission.viewAttendance);
+    try {
+      return await _enrollments.findForSectionRoster(
+        sectionId,
+        includeWithdrawn: includeWithdrawn,
+      );
+    } catch (e) {
+      throw DbErrors.translate(e);
+    }
+  }
+
+  /// Stable Student 2 contract for the student's enrollment details.
+  Future<List<Enrollment>> forStudent(int studentId) async {
+    _session.require(Permission.viewStudents);
+    try {
+      return await _enrollments.findForStudent(studentId);
     } catch (e) {
       throw DbErrors.translate(e);
     }
@@ -98,10 +124,7 @@ class EnrollmentService {
     if (!current.isActive) return;
 
     try {
-      await _enrollments.setStatus(
-        enrollmentId,
-        Enrollment.withdrawnStatus,
-      );
+      await _enrollments.setStatus(enrollmentId, Enrollment.withdrawnStatus);
     } catch (e) {
       throw DbErrors.translate(e);
     }

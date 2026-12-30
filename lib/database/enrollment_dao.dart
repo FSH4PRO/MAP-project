@@ -32,10 +32,43 @@ class EnrollmentDao {
     return rows.map(Enrollment.fromMap).toList();
   }
 
-  Future<Enrollment?> findById(
-    int id, {
+  Future<List<Enrollment>> findForSectionRoster(
+    int sectionId, {
+    bool includeWithdrawn = false,
     DatabaseExecutor? executor,
   }) async {
+    final db = await _db(executor);
+    final statusClause = includeWithdrawn ? '' : "AND e.status = 'active'";
+    final rows = await db.rawQuery(
+      '$_select WHERE e.section_id = ? $statusClause '
+      'AND st.is_active = 1 '
+      'ORDER BY st.full_name COLLATE NOCASE, st.id',
+      [sectionId],
+    );
+    return rows.map(Enrollment.fromMap).toList();
+  }
+
+  Future<List<Enrollment>> findForStudent(
+    int studentId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = await _db(executor);
+    final rows = await db.rawQuery(
+      '''
+      SELECT e.id, e.student_id, e.section_id, e.enrolled_at, e.status,
+             st.student_number, st.full_name AS student_name,
+             st.email AS student_email
+      FROM enrollments e
+      JOIN students st ON st.id = e.student_id
+      WHERE e.student_id = ?
+      ORDER BY e.enrolled_at DESC, e.id DESC
+      ''',
+      [studentId],
+    );
+    return rows.map(Enrollment.fromMap).toList();
+  }
+
+  Future<Enrollment?> findById(int id, {DatabaseExecutor? executor}) async {
     final db = await _db(executor);
     final rows = await db.rawQuery('$_select WHERE e.id = ? LIMIT 1', [id]);
     return rows.isEmpty ? null : Enrollment.fromMap(rows.first);
@@ -80,10 +113,7 @@ class EnrollmentDao {
 
   /// Re-activating an old enrollment keeps the UNIQUE student/section pair.
   /// The registration timestamp is refreshed to reflect the new registration.
-  Future<void> restore(
-    int id, {
-    DatabaseExecutor? executor,
-  }) async {
+  Future<void> restore(int id, {DatabaseExecutor? executor}) async {
     final db = await _db(executor);
     await db.rawUpdate(
       "UPDATE enrollments SET status = 'active', "

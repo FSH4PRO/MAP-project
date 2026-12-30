@@ -91,21 +91,17 @@ void main() {
       String date, {
       int? forSection,
       String status = 'completed',
-    }) =>
-        raw.insert('lectures', {
-          'section_id': forSection ?? sectionId,
-          'lecture_date': date,
-          'start_time': '09:00',
-          'end_time': '10:00',
-          'status': status,
-        });
+    }) => raw.insert('lectures', {
+      'section_id': forSection ?? sectionId,
+      'lecture_date': date,
+      'start_time': '09:00',
+      'end_time': '10:00',
+      'status': status,
+    });
 
     lectureOne = await lecture(lectureOneDate);
     lectureTwo = await lecture(lectureTwoDate);
-    cancelledLecture = await lecture(
-      cancelledLectureDate,
-      status: 'cancelled',
-    );
+    cancelledLecture = await lecture(cancelledLectureDate, status: 'cancelled');
     lectureThree = await lecture(lectureOneDate, forSection: secondSectionId);
     studentOne = await raw.insert('students', {
       'student_number': 'RPT-1',
@@ -166,7 +162,11 @@ void main() {
     return id;
   }
 
-  Future<void> addAttendance(int lectureId, int studentId, String status) async {
+  Future<void> addAttendance(
+    int lectureId,
+    int studentId,
+    String status,
+  ) async {
     final raw = await db.database;
     await raw.insert('attendance', {
       'lecture_id': lectureId,
@@ -203,31 +203,34 @@ void main() {
     expect(report.absencePercentage, 25);
   });
 
-  test('inactive students leave report denominators without deleting history', () async {
-    final raw = await db.database;
-    await raw.update(
-      'students',
-      {'is_active': 0},
-      where: 'id = ?',
-      whereArgs: [studentTwo],
-    );
+  test(
+    'inactive students leave report denominators without deleting history',
+    () async {
+      final raw = await db.database;
+      await raw.update(
+        'students',
+        {'is_active': 0},
+        where: 'id = ?',
+        whereArgs: [studentTwo],
+      );
 
-    final report = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.overall,
-    );
-    final historicalRows = await raw.query(
-      'attendance',
-      where: 'student_id = ?',
-      whereArgs: [studentTwo],
-    );
+      final report = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.overall,
+      );
+      final historicalRows = await raw.query(
+        'attendance',
+        where: 'student_id = ?',
+        whereArgs: [studentTwo],
+      );
 
-    expect(report.totalExpectedSessions, 2);
-    expect(report.totalRecords, 2);
-    expect(report.present, 1);
-    expect(report.absent, 1);
-    expect(report.late, 0);
-    expect(historicalRows, hasLength(2));
-  });
+      expect(report.totalExpectedSessions, 2);
+      expect(report.totalRecords, 2);
+      expect(report.present, 1);
+      expect(report.absent, 1);
+      expect(report.late, 0);
+      expect(historicalRows, hasLength(2));
+    },
+  );
 
   test(
     'student rows calculate percentages against each student expected sessions',
@@ -320,8 +323,12 @@ void main() {
       final localNow = DateTime.now().toLocal();
       final lateDate = _dateOnly(localNow.subtract(const Duration(days: 10)));
       final excusedDate = _dateOnly(localNow.subtract(const Duration(days: 9)));
-      final unmarkedDate = _dateOnly(localNow.subtract(const Duration(days: 8)));
-      final scheduledDate = _dateOnly(localNow.subtract(const Duration(days: 7)));
+      final unmarkedDate = _dateOnly(
+        localNow.subtract(const Duration(days: 8)),
+      );
+      final scheduledDate = _dateOnly(
+        localNow.subtract(const Duration(days: 7)),
+      );
       final futureDate = _dateOnly(localNow.add(const Duration(days: 30)));
       final futureEndDate = _dateOnly(localNow.add(const Duration(days: 2)));
       final lateLecture = await addLecture(lateDate);
@@ -452,39 +459,45 @@ void main() {
     },
   );
 
-  test('student rows rank absences first and include zero-absence students', () async {
-    final alphaStudent = await addStudent(
-      'Alpha Student',
-      'RPT-3',
-      sectionId,
-    );
+  test(
+    'student rows rank absences first and include zero-absence students',
+    () async {
+      final alphaStudent = await addStudent(
+        'Alpha Student',
+        'RPT-3',
+        sectionId,
+      );
 
-    final report = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.student,
-    );
+      final report = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.student,
+      );
 
-    expect(report.rows.map((row) => row.id), [
-      studentOne,
-      alphaStudent,
-      studentTwo,
-    ]);
-    expect(report.rows.map((row) => row.absent), [1, 0, 0]);
-  });
+      expect(report.rows.map((row) => row.id), [
+        studentOne,
+        alphaStudent,
+        studentTwo,
+      ]);
+      expect(report.rows.map((row) => row.absent), [1, 0, 0]);
+    },
+  );
 
-  test('equal absence counts use student name then student ID ordering', () async {
-    final firstSameName = await addStudent('Same Name', 'RPT-3', sectionId);
-    final secondSameName = await addStudent('Same Name', 'RPT-4', sectionId);
+  test(
+    'equal absence counts use student name then student ID ordering',
+    () async {
+      final firstSameName = await addStudent('Same Name', 'RPT-3', sectionId);
+      final secondSameName = await addStudent('Same Name', 'RPT-4', sectionId);
 
-    final report = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.student,
-    );
-    final sameNameIds = report.rows
-        .where((row) => row.label == 'Same Name')
-        .map((row) => row.id)
-        .toList();
+      final report = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.student,
+      );
+      final sameNameIds = report.rows
+          .where((row) => row.label == 'Same Name')
+          .map((row) => row.id)
+          .toList();
 
-    expect(sameNameIds, [firstSameName, secondSameName]);
-  });
+      expect(sameNameIds, [firstSameName, secondSameName]);
+    },
+  );
 
   test('student absence counts ignore the generic status filter', () async {
     final allStatuses = await reports.getAttendanceReport(
@@ -511,56 +524,62 @@ void main() {
     expect(subjectReport.absent, 0);
   });
 
-  test('student ranking preserves date, subject, section, and student filters', () async {
-    final secondSectionStudent = await addStudent(
-      'Scoped Student',
-      'RPT-3',
-      secondSectionId,
-    );
-    await addAttendance(lectureThree, secondSectionStudent, 'absent');
+  test(
+    'student ranking preserves date, subject, section, and student filters',
+    () async {
+      final secondSectionStudent = await addStudent(
+        'Scoped Student',
+        'RPT-3',
+        secondSectionId,
+      );
+      await addAttendance(lectureThree, secondSectionStudent, 'absent');
 
-    final bySubject = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.student,
-      filter: AttendanceReportFilter(subjectId: secondSubjectId),
-    );
-    expect(bySubject.rows.map((row) => row.id), [secondSectionStudent]);
+      final bySubject = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.student,
+        filter: AttendanceReportFilter(subjectId: secondSubjectId),
+      );
+      expect(bySubject.rows.map((row) => row.id), [secondSectionStudent]);
 
-    final bySection = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.student,
-      filter: AttendanceReportFilter(sectionId: secondSectionId),
-    );
-    expect(bySection.rows.map((row) => row.id), [secondSectionStudent]);
+      final bySection = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.student,
+        filter: AttendanceReportFilter(sectionId: secondSectionId),
+      );
+      expect(bySection.rows.map((row) => row.id), [secondSectionStudent]);
 
-    final byDate = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.student,
-      filter: AttendanceReportFilter(
-        fromDate: lectureTwoDate,
-        toDate: lectureTwoDate,
-      ),
-    );
-    expect(byDate.rows.map((row) => row.id).toSet(), {studentOne, studentTwo});
+      final byDate = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.student,
+        filter: AttendanceReportFilter(
+          fromDate: lectureTwoDate,
+          toDate: lectureTwoDate,
+        ),
+      );
+      expect(byDate.rows.map((row) => row.id).toSet(), {
+        studentOne,
+        studentTwo,
+      });
 
-    final byStudent = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.student,
-      filter: AttendanceReportFilter(studentId: studentOne),
-    );
-    expect(byStudent.rows.map((row) => row.id), [studentOne]);
+      final byStudent = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.student,
+        filter: AttendanceReportFilter(studentId: studentOne),
+      );
+      expect(byStudent.rows.map((row) => row.id), [studentOne]);
 
-    final combined = await reports.getAttendanceReport(
-      group: AttendanceReportGroup.student,
-      filter: AttendanceReportFilter(
-        fromDate: lectureOneDate,
-        toDate: lectureOneDate,
-        subjectId: secondSubjectId,
-        sectionId: secondSectionId,
-        studentId: secondSectionStudent,
-      ),
-    );
-    expect(combined.rows, hasLength(1));
-    expect(combined.rows.single.id, secondSectionStudent);
-    expect(combined.rows.single.expectedSessions, 1);
-    expect(combined.rows.single.absent, 1);
-  });
+      final combined = await reports.getAttendanceReport(
+        group: AttendanceReportGroup.student,
+        filter: AttendanceReportFilter(
+          fromDate: lectureOneDate,
+          toDate: lectureOneDate,
+          subjectId: secondSubjectId,
+          sectionId: secondSectionId,
+          studentId: secondSectionStudent,
+        ),
+      );
+      expect(combined.rows, hasLength(1));
+      expect(combined.rows.single.id, secondSectionStudent);
+      expect(combined.rows.single.expectedSessions, 1);
+      expect(combined.rows.single.absent, 1);
+    },
+  );
 
   test('non-student groupings remain alphabetically ordered', () async {
     final secondSectionStudent = await addStudent(
@@ -587,11 +606,7 @@ void main() {
       ]) {
         final report = await reports.getAttendanceReport(group: group);
         expect(report.rows, hasLength(1), reason: 'group: $group');
-        expect(
-          report.rows.single.expectedSessions,
-          4,
-          reason: 'group: $group',
-        );
+        expect(report.rows.single.expectedSessions, 4, reason: 'group: $group');
         expect(report.rows.single.totalRecords, 3, reason: 'group: $group');
         expect(report.rows.single.present, 1, reason: 'group: $group');
         expect(report.rows.single.absent, 1, reason: 'group: $group');
@@ -618,6 +633,14 @@ void main() {
       expect(report.totalRecords, 1);
       expect(report.late, 1);
       expect(report.attendancePercentage, 100);
+    },
+  );
+
+  test(
+    'studentSummary returns the Student 2 detail summary contract',
+    () async {
+      final summary = await reports.studentSummary(studentOne);
+      expect(summary.expectedSessions, greaterThan(0));
     },
   );
 

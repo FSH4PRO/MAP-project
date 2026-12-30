@@ -211,142 +211,139 @@ class _AttendanceCrudScreenState extends State<AttendanceCrudScreen> {
       body: ResponsiveContent(
         child: SafeArea(
           child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              _buildFilters(students),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _searchController,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: AppStrings.searchStudentLectureNotes,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                _buildFilters(students),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: AppStrings.searchStudentLectureNotes,
+                      ),
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: DropdownButton<String?>(
+                        value: _statusFilter,
+                        hint: const Text(AppStrings.anyStatus),
+                        items: const [
+                          DropdownMenuItem<String?>(
+                            child: Text(AppStrings.anyStatus),
+                          ),
+                          DropdownMenuItem(
+                            value: 'present',
+                            child: Text(AppStrings.present),
+                          ),
+                          DropdownMenuItem(
+                            value: 'absent',
+                            child: Text(AppStrings.absent),
+                          ),
+                          DropdownMenuItem(
+                            value: 'late',
+                            child: Text(AppStrings.late),
+                          ),
+                          DropdownMenuItem(
+                            value: 'excused',
+                            child: Text(AppStrings.excused),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _statusFilter = value),
+                      ),
+                    ),
+                  ],
+                ),
+                if (studentProvider.error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      studentProvider.error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: DropdownButton<String?>(
-                      value: _statusFilter,
-                      hint: const Text(AppStrings.anyStatus),
-                      items: const [
-                        DropdownMenuItem<String?>(
-                          child: Text(AppStrings.anyStatus),
-                        ),
-                        DropdownMenuItem(
-                          value: 'present',
-                          child: Text(AppStrings.present),
-                        ),
-                        DropdownMenuItem(
-                          value: 'absent',
-                          child: Text(AppStrings.absent),
-                        ),
-                        DropdownMenuItem(
-                          value: 'late',
-                          child: Text(AppStrings.late),
-                        ),
-                        DropdownMenuItem(
-                          value: 'excused',
-                          child: Text(AppStrings.excused),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _statusFilter = value),
-                    ),
-                  ),
-                ],
-              ),
-              if (studentProvider.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    studentProvider.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                if (attendanceProvider.loading &&
+                    attendanceProvider.attendance.isNotEmpty)
+                  const LinearProgressIndicator(),
+                Expanded(
+                  child: StatusView(
+                    status: status,
+                    emptyMessage: AppStrings.noMatchingAttendance,
+                    errorMessage: attendanceProvider.error,
+                    onRetry: _refresh,
+                    child: _activeFilter == null
+                        ? const Center(
+                            child: Text(AppStrings.enterLectureOrSelectStudent),
+                          )
+                        : RefreshIndicator(
+                            onRefresh: _refresh,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.only(
+                                top: 8,
+                                bottom: 80,
+                              ),
+                              itemCount: visibleAttendance.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (_, index) {
+                                final record = visibleAttendance[index];
+                                final student = studentsById[record.studentId];
+                                return Card(
+                                  child: ListTile(
+                                    leading: const Icon(Icons.event_available),
+                                    title: Text(
+                                      student?.fullName ??
+                                          'الطالب ${record.studentId}',
+                                    ),
+                                    subtitle: Text(
+                                      'المحاضرة ${record.lectureId}'
+                                      ' • ${_statusLabel(record.attendanceStatus)}'
+                                      '${record.recordedAt == null ? '' : ' • ${formatArabicDateTime(record.recordedAt!)}'}'
+                                      '${record.notes?.isNotEmpty == true ? '\n${record.notes}' : ''}',
+                                    ),
+                                    isThreeLine:
+                                        record.notes?.isNotEmpty == true,
+                                    trailing: canEdit
+                                        ? PopupMenuButton<String>(
+                                            enabled: !attendanceProvider.busy,
+                                            onSelected: (action) {
+                                              if (action == 'edit') {
+                                                _openForm(attendance: record);
+                                              } else if (action == 'delete') {
+                                                _deleteAttendance(record);
+                                              }
+                                            },
+                                            itemBuilder: (_) => [
+                                              const PopupMenuItem(
+                                                value: 'edit',
+                                                child: Text('تعديل'),
+                                              ),
+                                              const PopupMenuItem(
+                                                value: 'delete',
+                                                child: Text('حذف'),
+                                              ),
+                                            ],
+                                          )
+                                        : Text(
+                                            _statusLabel(
+                                              record.attendanceStatus,
+                                            ),
+                                          ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                   ),
                 ),
-              if (attendanceProvider.loading &&
-                  attendanceProvider.attendance.isNotEmpty)
-                const LinearProgressIndicator(),
-              Expanded(
-                child: StatusView(
-                  status: status,
-                  emptyMessage: AppStrings.noMatchingAttendance,
-                  errorMessage: attendanceProvider.error,
-                  onRetry: _refresh,
-                  child: _activeFilter == null
-                      ? const Center(
-                          child: Text(
-                            AppStrings.enterLectureOrSelectStudent,
-                          ),
-                        )
-                      : RefreshIndicator(
-                          onRefresh: _refresh,
-                          child: ListView.separated(
-                            padding: const EdgeInsets.only(top: 8, bottom: 80),
-                            itemCount: visibleAttendance.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (_, index) {
-                              final record = visibleAttendance[index];
-                              final student = studentsById[record.studentId];
-                              return Card(
-                                child: ListTile(
-                                  leading: const Icon(Icons.event_available),
-                                  title: Text(
-                                    student?.fullName ??
-                                        'الطالب ${record.studentId}',
-                                  ),
-                                  subtitle: Text(
-                                    'المحاضرة ${record.lectureId}'
-                                    ' • ${_statusLabel(record.attendanceStatus)}'
-                                    '${record.recordedAt == null ? '' : ' • ${formatArabicDateTime(record.recordedAt!)}'}'
-                                    '${record.notes?.isNotEmpty == true ? '\n${record.notes}' : ''}',
-                                  ),
-                                  isThreeLine: record.notes?.isNotEmpty == true,
-                                  trailing: canEdit
-                                      ? Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconButton(
-                                              tooltip: AppStrings.edit,
-                                              onPressed: attendanceProvider.busy
-                                                  ? null
-                                                  : () => _openForm(
-                                                      attendance: record,
-                                                    ),
-                                              icon: const Icon(
-                                                Icons.edit_outlined,
-                                              ),
-                                            ),
-                                            IconButton(
-                                              tooltip: AppStrings.delete,
-                                              onPressed: attendanceProvider.busy
-                                                  ? null
-                                                  : () => _deleteAttendance(
-                                                      record,
-                                                    ),
-                                              icon: const Icon(
-                                                Icons.delete_outline,
-                                              ),
-                                            ),
-                                          ],
-                                        )
-                                      : Text(
-                                          _statusLabel(record.attendanceStatus),
-                                        ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
           ),
         ),
       ),
@@ -359,29 +356,49 @@ class _AttendanceCrudScreenState extends State<AttendanceCrudScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(AppStrings.attendanceHistory, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            AppStrings.attendanceHistory,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 12),
           Form(
             key: _lectureFormKey,
-            child: Row(
-              children: [
-                Expanded(
-                  child: AppTextField(
-                    label: AppStrings.lectureNumber,
-                    controller: _lectureIdController,
-                    keyboardType: TextInputType.number,
-                    ltr: true,
-                    validator: (value) =>
-                        validators.positiveInt(value, 'رقم المحاضرة'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final field = AppTextField(
+                  label: AppStrings.lectureNumber,
+                  controller: _lectureIdController,
+                  keyboardType: TextInputType.number,
+                  ltr: true,
+                  validator: (value) =>
+                      validators.positiveInt(value, 'رقم المحاضرة'),
+                );
+                final button = IconButton.filled(
                   tooltip: AppStrings.viewLectureAttendance,
                   onPressed: _loadByLecture,
                   icon: const Icon(Icons.search),
-                ),
-              ],
+                );
+                if (constraints.maxWidth < 420) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      field,
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: button,
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: field),
+                    const SizedBox(width: 8),
+                    button,
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 12),
@@ -493,7 +510,9 @@ class _AttendanceFormDialogState extends State<AttendanceFormDialog> {
     final isEdit = widget.attendance != null;
 
     return AlertDialog(
-      title: Text(isEdit ? AppStrings.editAttendance : AppStrings.recordAttendance),
+      title: Text(
+        isEdit ? AppStrings.editAttendance : AppStrings.recordAttendance,
+      ),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -511,7 +530,9 @@ class _AttendanceFormDialogState extends State<AttendanceFormDialog> {
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 initialValue: _studentId,
-                decoration: const InputDecoration(labelText: AppStrings.student),
+                decoration: const InputDecoration(
+                  labelText: AppStrings.student,
+                ),
                 items: widget.students
                     .where((student) => student.id != null)
                     .map(
@@ -532,7 +553,9 @@ class _AttendanceFormDialogState extends State<AttendanceFormDialog> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _status,
-                decoration: const InputDecoration(labelText: AppStrings.attendanceStatus),
+                decoration: const InputDecoration(
+                  labelText: AppStrings.attendanceStatus,
+                ),
                 items: const [
                   DropdownMenuItem(
                     value: 'present',
@@ -542,10 +565,7 @@ class _AttendanceFormDialogState extends State<AttendanceFormDialog> {
                     value: 'absent',
                     child: Text(AppStrings.absent),
                   ),
-                  DropdownMenuItem(
-                    value: 'late',
-                    child: Text(AppStrings.late),
-                  ),
+                  DropdownMenuItem(value: 'late', child: Text(AppStrings.late)),
                   DropdownMenuItem(
                     value: 'excused',
                     child: Text(AppStrings.excused),
@@ -586,7 +606,9 @@ class _AttendanceFormDialogState extends State<AttendanceFormDialog> {
         ),
         FilledButton(
           onPressed: provider.busy ? null : _submit,
-          child: Text(isEdit ? AppStrings.saveChanges : AppStrings.recordAttendance),
+          child: Text(
+            isEdit ? AppStrings.saveChanges : AppStrings.recordAttendance,
+          ),
         ),
       ],
     );

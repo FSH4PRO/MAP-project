@@ -16,10 +16,10 @@ class LectureService {
     required SectionDao sectionDao,
     required DatabaseHelper db,
     required SessionContext session,
-  })  : _lectures = lectureDao,
-        _sections = sectionDao,
-        _db = db,
-        _session = session;
+  }) : _lectures = lectureDao,
+       _sections = sectionDao,
+       _db = db,
+       _session = session;
 
   final LectureDao _lectures;
   final SectionDao _sections;
@@ -98,15 +98,17 @@ class LectureService {
         !_session.can(Permission.editAttendance)) {
       _session.require(Permission.recordAttendance);
     }
+
+    /// Stable Student 4 contract name for the FR22 lecture guard.
+    Future<Lecture> assertAttendanceAllowed(int lectureId) =>
+        getLectureForAttendance(lectureId);
     try {
       final lecture = await _lectures.findById(lectureId);
       if (lecture == null) {
         throw const NotFoundException('المحاضرة غير موجودة');
       }
       if (lecture.isCancelled) {
-        throw const ValidationException(
-          'لا يمكن تسجيل الحضور في محاضرة ملغاة',
-        );
+        throw const ValidationException('لا يمكن تسجيل الحضور في محاضرة ملغاة');
       }
       final section = await _sections.findById(lecture.sectionId);
       if (section == null) {
@@ -159,30 +161,8 @@ class LectureService {
         if (section == null) {
           throw const NotFoundException('الشعبة المحددة غير موجودة');
         }
-        final conflict = await _lectures.hasTimeConflict(
-          sectionId: sectionId,
-          lectureDate: lecture.lectureDate,
-          startTime: lecture.startTime,
-          endTime: lecture.endTime,
-          executor: txn,
-        );
-        if (conflict) {
-          throw const ConflictException(
-            'يوجد محاضرة أخرى في الشعبة نفسها ضمن هذا الوقت',
-          );
-        }
-        final instructorConflict = await _lectures.hasInstructorTimeConflict(
-          instructorId: section.instructorId,
-          lectureDate: lecture.lectureDate,
-          startTime: lecture.startTime,
-          endTime: lecture.endTime,
-          executor: txn,
-        );
-        if (instructorConflict) {
-          throw const ConflictException(
-            'يوجد تعارض في جدول المدرّس ضمن هذا الوقت',
-          );
-        }
+        _session.requireOwnSection(section.instructorId);
+        // Overlaps are warned by the UI but do not block creation.
         final id = await _lectures.insert(lecture, executor: txn);
         return (await _lectures.findById(id, executor: txn))!;
       });
@@ -237,32 +217,7 @@ class LectureService {
         if (section == null) {
           throw const NotFoundException('الشعبة المحددة غير موجودة');
         }
-        final conflict = await _lectures.hasTimeConflict(
-          sectionId: sectionId,
-          lectureDate: updated.lectureDate,
-          startTime: updated.startTime,
-          endTime: updated.endTime,
-          excludeLectureId: id,
-          executor: txn,
-        );
-        if (conflict) {
-          throw const ConflictException(
-            'يوجد محاضرة أخرى في الشعبة نفسها ضمن هذا الوقت',
-          );
-        }
-        final instructorConflict = await _lectures.hasInstructorTimeConflict(
-          instructorId: section.instructorId,
-          lectureDate: updated.lectureDate,
-          startTime: updated.startTime,
-          endTime: updated.endTime,
-          excludeLectureId: id,
-          executor: txn,
-        );
-        if (instructorConflict) {
-          throw const ConflictException(
-            'يوجد تعارض في جدول المدرّس ضمن هذا الوقت',
-          );
-        }
+        _session.requireOwnSection(section.instructorId);
         await _lectures.update(updated, executor: txn);
         return (await _lectures.findById(id, executor: txn)) ?? updated;
       });
@@ -282,10 +237,37 @@ class LectureService {
     if (current.isCancelled) return;
 
     try {
-      await _lectures.setStatus(
-        lectureId,
-        Lecture.cancelledStatus,
-      );
+      final section = await _sections.findById(current.sectionId);
+      if (section == null) {
+        throw const NotFoundException('شعبة المحاضرة غير موجودة');
+      }
+      _session.requireOwnSection(section.instructorId);
+      await _lectures.setStatus(lectureId, Lecture.cancelledStatus);
+    } catch (e) {
+      throw DbErrors.translate(e);
+    }
+  }
+
+  /// FR21: restore a cancelled lecture. Restore to completed when attendance
+  /// history exists, otherwise scheduled.
+  Future<void> restoreLecture(int lectureId) async {
+    _session.require(Permission.manageLectures);
+    final current = await _lectures.findById(lectureId);
+    if (current == null) {
+      throw const NotFoundException('المحاضرة غير موجودة');
+    }
+    if (!current.isCancelled) return;
+
+    try {
+      final section = await _sections.findById(current.sectionId);
+      if (section == null) {
+        throw const NotFoundException('شعبة المحاضرة غير موجودة');
+      }
+      _session.requireOwnSection(section.instructorId);
+      final status = await _lectures.hasAttendance(lectureId)
+          ? Lecture.completedStatus
+          : Lecture.scheduledStatus;
+      await _lectures.setStatus(lectureId, status);
     } catch (e) {
       throw DbErrors.translate(e);
     }
@@ -320,7 +302,9 @@ class LectureService {
       );
     }
     if (start.compareTo(end) >= 0) {
-      throw const ValidationException('وقت نهاية المحاضرة يجب أن يكون بعد بدايتها');
+      throw const ValidationException(
+        'وقت نهاية المحاضرة يجب أن يكون بعد بدايتها',
+      );
     }
 
     final error = validators.positiveInt(sectionId, 'الشعبة');
