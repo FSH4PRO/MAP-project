@@ -176,10 +176,10 @@ class AppRoutes {
       Permission.viewReports,
       (_) => const AttendanceReportScreen(),
     ),
-    studentReport: _RouteDef.requires(
-      Permission.viewReports,
-      (_) => const StudentReportScreen(),
-    ),
+    studentReport: _RouteDef.requires(Permission.viewReports, (context) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      return StudentReportScreen(initialStudentId: args is int ? args : null);
+    }),
   };
 
   /// The route guard.

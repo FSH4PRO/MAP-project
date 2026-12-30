@@ -16,6 +16,8 @@ class AppTextField extends StatelessWidget {
     this.maxLines = 1,
     this.enabled = true,
     this.initialValue,
+    this.forceErrorText,
+    this.onChanged,
   });
 
   final String label;
@@ -31,10 +33,13 @@ class AppTextField extends StatelessWidget {
   final int maxLines;
   final bool enabled;
   final String? initialValue;
+  final String? forceErrorText;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final direction = textDirection ?? (ltr ? TextDirection.ltr : Directionality.of(context));
+    final direction =
+        textDirection ?? (ltr ? TextDirection.ltr : Directionality.of(context));
 
     return TextFormField(
       controller: controller,
@@ -47,10 +52,12 @@ class AppTextField extends StatelessWidget {
       textInputAction: textInputAction,
       textDirection: direction,
       onFieldSubmitted: onSubmitted,
+      onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: prefixIcon,
         alignLabelWithHint: true,
+        errorText: forceErrorText,
       ),
     );
   }

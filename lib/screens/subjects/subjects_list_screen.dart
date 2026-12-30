@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../config/app_routes.dart';
 import '../../config/permissions.dart';
+import '../../errors/app_exception.dart';
 import '../../models/subject.dart';
 import '../../providers/subject_provider.dart';
 import '../../services/session_context.dart';
@@ -78,10 +79,19 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
     if (!mounted) return;
 
     if (success) {
+      await _reload();
+      if (!mounted) return;
+      final message = provider.lastDeleteResult == DeleteResult.deactivated
+          ? 'تم تعطيل المادة لوجود سجلات مرتبطة بها'
+          : 'تم حذف المادة بنجاح';
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('تم حذف المادة')));
-      await _reload();
+      ).showSnackBar(SnackBar(content: Text(message)));
+      if (provider.warning != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(provider.warning!)));
+      }
       return;
     }
 

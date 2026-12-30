@@ -18,10 +18,12 @@ class AttendanceReportScreen extends StatefulWidget {
     super.key,
     this.initialGroup = AttendanceReportGroup.overall,
     this.studentOnly = false,
+    this.initialStudentId,
   });
 
   final AttendanceReportGroup initialGroup;
   final bool studentOnly;
+  final int? initialStudentId;
 
   @override
   State<AttendanceReportScreen> createState() => _AttendanceReportScreenState();
@@ -43,6 +45,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   @override
   void initState() {
     super.initState();
+    _studentId = widget.initialStudentId;
     _group = widget.studentOnly
         ? AttendanceReportGroup.student
         : widget.initialGroup;
@@ -161,9 +164,9 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   Future<void> _copyCsv(AttendanceReport report) async {
     await Clipboard.setData(ClipboardData(text: _csv(report)));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(AppStrings.csvCopied)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(AppStrings.csvCopied)));
   }
 
   @override
@@ -429,8 +432,16 @@ class _SummaryCards extends StatelessWidget {
         formatArabicNumber(report.totalExpectedSessions),
         Icons.event_available,
       ),
-      _Metric(AppStrings.present, formatArabicNumber(report.present), Icons.check_circle),
-      _Metric(AppStrings.absent, formatArabicNumber(report.absent), Icons.cancel),
+      _Metric(
+        AppStrings.present,
+        formatArabicNumber(report.present),
+        Icons.check_circle,
+      ),
+      _Metric(
+        AppStrings.absent,
+        formatArabicNumber(report.absent),
+        Icons.cancel,
+      ),
       _Metric(AppStrings.late, formatArabicNumber(report.late), Icons.schedule),
       _Metric(
         AppStrings.attendanceRate,

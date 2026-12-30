@@ -11,7 +11,8 @@ sealed class AppException implements Exception {
 }
 
 final class ValidationException extends AppException {
-  const ValidationException(super.message);
+  const ValidationException(super.message, {this.field});
+  final String? field;
 }
 
 final class PermissionException extends AppException {
@@ -19,7 +20,8 @@ final class PermissionException extends AppException {
 }
 
 final class ConflictException extends AppException {
-  const ConflictException(super.message);
+  const ConflictException(super.message, {this.field});
+  final String? field;
 }
 
 final class NotFoundException extends AppException {
@@ -29,6 +31,8 @@ final class NotFoundException extends AppException {
 final class DatabaseFailure extends AppException {
   const DatabaseFailure(super.message);
 }
+
+enum DeleteResult { deleted, deactivated }
 
 /// Text the UI may show for any error: Arabic message of an [AppException],
 /// otherwise a generic one (never SQL or stack traces).

@@ -47,6 +47,45 @@ void main() {
 
   tearDown(() async => db.close());
 
+  test('duplicate student number and email are rejected', () async {
+    await students.createStudent(
+      studentNumber: 'S200',
+      fullName: 'First Student',
+      email: 'first@example.com',
+    );
+
+    await expectLater(
+      students.createStudent(studentNumber: 'S200', fullName: 'Second Student'),
+      throwsA(isA<ConflictException>()),
+    );
+    await expectLater(
+      students.createStudent(
+        studentNumber: 'S201',
+        fullName: 'Third Student',
+        email: 'first@example.com',
+      ),
+      throwsA(isA<ConflictException>()),
+    );
+  });
+
+  test('editing a student keeps its own number and email', () async {
+    final student = await students.createStudent(
+      studentNumber: 'S202',
+      fullName: 'Original Name',
+      email: 'owner@example.com',
+    );
+
+    final updated = await students.updateStudent(
+      id: student.id!,
+      studentNumber: 'S202',
+      fullName: 'Updated Name',
+      email: 'owner@example.com',
+    );
+
+    expect(updated.fullName, 'Updated Name');
+    expect(updated.studentNumber, 'S202');
+  });
+
   Future<int> createEnrollment(int studentId, int subjectId) async {
     final raw = await db.database;
     final instructorUserId = await raw.insert('users', {
@@ -103,31 +142,88 @@ void main() {
     },
   );
 
-  test('student deletion removes unreferenced rows and deactivates referenced rows', () async {
-    final deletable = await students.createStudent(
-      studentNumber: 'S101',
-      fullName: 'No Relations',
-    );
-    await students.deleteStudent(deletable.id!);
-    expect(await StudentDao(db).findById(deletable.id!), isNull);
+  test(
+    'student deletion removes unreferenced rows and deactivates referenced rows',
+    () async {
+      final deletable = await students.createStudent(
+        studentNumber: 'S101',
+        fullName: 'No Relations',
+      );
+      expect(await students.deleteStudent(deletable.id!), DeleteResult.deleted);
+      expect(await StudentDao(db).findById(deletable.id!), isNull);
 
-    final referenced = await students.createStudent(
-      studentNumber: 'S102',
-      fullName: 'Has Enrollment',
-    );
-    final subject = await subjects.createSubject(
-      subjectCode: 'CS101',
-      subjectName: 'Computer Science',
+      final referenced = await students.createStudent(
+        studentNumber: 'S102',
+        fullName: 'Has Enrollment',
+      );
+      final subject = await subjects.createSubject(
+        subjectCode: 'CS101',
+        subjectName: 'Computer Science',
+        creditHours: 3,
+      );
+      await createEnrollment(referenced.id!, subject.id!);
+
+      expect(
+        await students.deleteStudent(referenced.id!),
+        DeleteResult.deactivated,
+      );
+      expect(
+        (await StudentDao(db).findById(referenced.id!))!.isActive,
+        isFalse,
+      );
+    },
+  );
+
+  test('duplicate subject code is rejected', () async {
+    await subjects.createSubject(
+      subjectCode: 'CS200',
+      subjectName: 'Algorithms',
       creditHours: 3,
     );
-    await createEnrollment(referenced.id!, subject.id!);
 
     await expectLater(
-      students.deleteStudent(referenced.id!),
-      throwsA(isA<ValidationException>()),
+      subjects.createSubject(
+        subjectCode: 'cs200',
+        subjectName: 'Different Subject',
+        creditHours: 2,
+      ),
+      throwsA(isA<ConflictException>()),
     );
-    expect((await StudentDao(db).findById(referenced.id!))!.isActive, isFalse);
   });
+
+  test(
+    'subject deletion removes unreferenced subjects and deactivates used subjects',
+    () async {
+      final deletable = await subjects.createSubject(
+        subjectCode: 'TEMP1',
+        subjectName: 'Temporary',
+        creditHours: 1,
+      );
+      expect(await subjects.deleteSubject(deletable.id!), DeleteResult.deleted);
+
+      final referenced = await subjects.createSubject(
+        subjectCode: 'TEMP2',
+        subjectName: 'Referenced',
+        creditHours: 2,
+      );
+      await createEnrollment(
+        (await students.createStudent(
+          studentNumber: 'S300',
+          fullName: 'Student',
+        )).id!,
+        referenced.id!,
+      );
+
+      expect(
+        await subjects.deleteSubject(referenced.id!),
+        DeleteResult.deactivated,
+      );
+      expect(
+        (await SubjectDao(db).findById(referenced.id!))!.isActive,
+        isFalse,
+      );
+    },
+  );
 
   test(
     'subject department can be cleared and active state is preserved',
@@ -195,4 +291,16 @@ void main() {
     expect(normalizeArabic('إدارة الطّلبة'), normalizeArabic('اداره الطلبه'));
     expect(normalizeArabic('علي'), normalizeArabic('على'));
   });
+
+  test(
+    'student search supports numeric normalization and multiple terms',
+    () async {
+      await students.createStudent(
+        studentNumber: '2025123',
+        fullName: 'محمد علي',
+      );
+
+      expect(await students.listStudents(query: 'محمد ٢٠٢٥١٢٣'), hasLength(1));
+    },
+  );
 }

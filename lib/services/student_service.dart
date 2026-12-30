@@ -4,6 +4,7 @@ import '../database/student_dao.dart';
 import '../errors/app_exception.dart';
 import '../models/enums.dart';
 import '../models/student.dart';
+import '../utils/arabic_text.dart';
 import '../utils/validators.dart' as validators;
 import 'session_context.dart';
 
@@ -73,25 +74,59 @@ class StudentService {
   }) async {
     _session.require(Permission.manageStudents);
 
-    final error =
-        validators.required(studentNumber, 'رقم الطالب مطلوب') ??
-        validators.studentNumber(studentNumber) ??
-        validators.required(fullName, 'اسم الطالب مطلوب') ??
-        validators.email(email) ??
-        validators.phone(phone) ??
-        validators.yearRange(enrollmentYear);
+    final normalizedStudentNumber = normalizeNumericInput(studentNumber).trim();
+    final normalizedYear = enrollmentYear == null
+        ? null
+        : normalizeNumericInput(enrollmentYear);
 
+    String? error = validators.required(
+      normalizedStudentNumber,
+      'رقم الطالب مطلوب',
+    );
+    String? field = error == null ? null : 'studentNumber';
+    if (error == null) {
+      error = validators.studentNumber(normalizedStudentNumber);
+      field = error == null ? null : 'studentNumber';
+    }
+    if (error == null) {
+      error = validators.required(fullName, 'اسم الطالب مطلوب');
+      field = error == null ? null : 'fullName';
+    }
+    if (error == null) {
+      error = validators.maxLength(fullName, 100, 'اسم الطالب');
+      field = error == null ? null : 'fullName';
+    }
+    if (error == null) {
+      error = validators.email(email);
+      field = error == null ? null : 'email';
+    }
+    if (error == null && (email?.trim().length ?? 0) > 254) {
+      error = 'البريد الإلكتروني يجب ألا يتجاوز 254 حرفاً';
+      field = 'email';
+    }
+    if (error == null) {
+      error = validators.phone(phone);
+      field = error == null ? null : 'phone';
+    }
+    if (error == null) {
+      error = validators.yearRange(normalizedYear);
+      field = error == null ? null : 'enrollmentYear';
+    }
+    if (error == null && department != null) {
+      error = validators.maxLength(department, 100, 'القسم');
+      field = error == null ? null : 'department';
+    }
     if (error != null) {
-      throw ValidationException(error);
+      throw ValidationException(error, field: field);
     }
 
-    final sanitizedStudentNumber = studentNumber.trim();
+    final sanitizedStudentNumber = normalizedStudentNumber;
     final cleanEmail = validators.blankToNull(email)?.trim();
     final cleanPhone = validators.blankToNull(phone)?.trim();
     final cleanedDepartment = validators.blankToNull(department)?.trim();
-    final finalYear = enrollmentYear == null || enrollmentYear.trim().isEmpty
+    final finalYear = normalizedYear == null || normalizedYear.trim().isEmpty
         ? null
-        : int.tryParse(enrollmentYear.trim());
+        : int.tryParse(normalizedYear.trim());
 
     final student = Student(
       studentNumber: sanitizedStudentNumber,
@@ -110,7 +145,10 @@ class StudentService {
           executor: txn,
         );
         if (existingNumber != null) {
-          throw const ConflictException('رقم الطالب مستخدم مسبقاً');
+          throw const ConflictException(
+            'رقم الطالب مستخدم مسبقاً',
+            field: 'studentNumber',
+          );
         }
         if (cleanEmail != null) {
           final existingEmail = await _students.findByEmail(
@@ -118,7 +156,10 @@ class StudentService {
             executor: txn,
           );
           if (existingEmail != null) {
-            throw const ConflictException('البريد الإلكتروني مستخدم مسبقاً');
+            throw const ConflictException(
+              'البريد الإلكتروني مستخدم مسبقاً',
+              field: 'email',
+            );
           }
         }
 
@@ -142,16 +183,50 @@ class StudentService {
   }) async {
     _session.require(Permission.manageStudents);
 
-    final error =
-        validators.required(studentNumber, 'رقم الطالب مطلوب') ??
-        validators.studentNumber(studentNumber) ??
-        validators.required(fullName, 'اسم الطالب مطلوب') ??
-        validators.email(email) ??
-        validators.phone(phone) ??
-        validators.yearRange(enrollmentYear);
+    final normalizedStudentNumber = normalizeNumericInput(studentNumber).trim();
+    final normalizedYear = enrollmentYear == null
+        ? null
+        : normalizeNumericInput(enrollmentYear);
 
+    String? error = validators.required(
+      normalizedStudentNumber,
+      'رقم الطالب مطلوب',
+    );
+    String? field = error == null ? null : 'studentNumber';
+    if (error == null) {
+      error = validators.studentNumber(normalizedStudentNumber);
+      field = error == null ? null : 'studentNumber';
+    }
+    if (error == null) {
+      error = validators.required(fullName, 'اسم الطالب مطلوب');
+      field = error == null ? null : 'fullName';
+    }
+    if (error == null) {
+      error = validators.maxLength(fullName, 100, 'اسم الطالب');
+      field = error == null ? null : 'fullName';
+    }
+    if (error == null) {
+      error = validators.email(email);
+      field = error == null ? null : 'email';
+    }
+    if (error == null && (email?.trim().length ?? 0) > 254) {
+      error = 'البريد الإلكتروني يجب ألا يتجاوز 254 حرفاً';
+      field = 'email';
+    }
+    if (error == null) {
+      error = validators.phone(phone);
+      field = error == null ? null : 'phone';
+    }
+    if (error == null) {
+      error = validators.yearRange(normalizedYear);
+      field = error == null ? null : 'enrollmentYear';
+    }
+    if (error == null && department != null) {
+      error = validators.maxLength(department, 100, 'القسم');
+      field = error == null ? null : 'department';
+    }
     if (error != null) {
-      throw ValidationException(error);
+      throw ValidationException(error, field: field);
     }
 
     final current = await _students.findById(id);
@@ -162,13 +237,13 @@ class StudentService {
     final cleanEmail = validators.blankToNull(email)?.trim();
     final cleanPhone = validators.blankToNull(phone)?.trim();
     final cleanedDepartment = validators.blankToNull(department)?.trim();
-    final cleanYear = enrollmentYear == null || enrollmentYear.trim().isEmpty
+    final cleanYear = normalizedYear == null || normalizedYear.trim().isEmpty
         ? null
-        : int.tryParse(enrollmentYear.trim());
+        : int.tryParse(normalizedYear.trim());
 
     final updated = Student(
       id: current.id,
-      studentNumber: studentNumber.trim(),
+      studentNumber: normalizedStudentNumber,
       fullName: fullName.trim(),
       email: cleanEmail,
       phone: cleanPhone,
@@ -187,7 +262,10 @@ class StudentService {
             executor: txn,
           );
           if (existing != null && existing.id != id) {
-            throw const ConflictException('رقم الطالب مستخدم مسبقاً');
+            throw const ConflictException(
+              'رقم الطالب مستخدم مسبقاً',
+              field: 'studentNumber',
+            );
           }
         }
         if (cleanEmail != null &&
@@ -198,7 +276,10 @@ class StudentService {
             executor: txn,
           );
           if (existingEmail != null) {
-            throw const ConflictException('البريد الإلكتروني مستخدم مسبقاً');
+            throw const ConflictException(
+              'البريد الإلكتروني مستخدم مسبقاً',
+              field: 'email',
+            );
           }
         }
         await _students.update(updated, executor: txn);
@@ -222,21 +303,25 @@ class StudentService {
     }
   }
 
-  Future<void> deleteStudent(int studentId) async {
+  Future<DeleteResult> deleteStudent(int studentId) async {
     _session.require(Permission.manageStudents);
-    final existing = await _students.findById(studentId);
-    if (existing == null) {
-      throw const NotFoundException('الطالب غير موجود');
-    }
     try {
-      final hasRows = await _students.hasRelatedRows(studentId);
-      if (hasRows) {
-        await _students.setActive(studentId, false);
-        throw const ValidationException(
-          'لا يمكن حذف الطالب لأن لديه سجلات في التسجيل أو الحضور. تم تعطيله فقط.',
+      return await _db.runInTransaction<DeleteResult>((txn) async {
+        final existing = await _students.findById(studentId, executor: txn);
+        if (existing == null) {
+          throw const NotFoundException('الطالب غير موجود');
+        }
+        final hasRows = await _students.hasRelatedRows(
+          studentId,
+          executor: txn,
         );
-      }
-      await _students.deleteById(studentId);
+        if (hasRows) {
+          await _students.setActive(studentId, false, executor: txn);
+          return DeleteResult.deactivated;
+        }
+        await _students.deleteById(studentId, executor: txn);
+        return DeleteResult.deleted;
+      });
     } catch (e) {
       if (e is AppException) {
         rethrow;

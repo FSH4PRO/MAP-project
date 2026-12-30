@@ -16,3 +16,18 @@ String normalizeArabic(String input) {
 
   return value.trim();
 }
+
+String normalizeDigits(String input) {
+  const western = '0123456789';
+  const arabicIndic = '٠١٢٣٤٥٦٧٨٩';
+  const easternArabic = '۰۱۲۳۴۵۶۷۸۹';
+  var value = input;
+  for (var i = 0; i < western.length; i++) {
+    value = value
+        .replaceAll(arabicIndic[i], western[i])
+        .replaceAll(easternArabic[i], western[i]);
+  }
+  return value;
+}
+
+String normalizeNumericInput(String input) => normalizeDigits(input);
