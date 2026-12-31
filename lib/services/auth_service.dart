@@ -72,8 +72,8 @@ class AuthService {
     required this._db,
     required this._session,
     this._hasher = const PasswordHasher(),
-  })  : _users = userDao,
-        _instructors = instructorDao;
+  }) : _users = userDao,
+       _instructors = instructorDao;
 
   final UserDao _users;
   final InstructorDao _instructors;
@@ -102,7 +102,8 @@ class AuthService {
     required String password,
     required String confirmPassword,
   }) async {
-    final error = UserRules.fullName(fullName) ??
+    final error =
+        UserRules.fullName(fullName) ??
         UserRules.username(username) ??
         UserRules.password(password) ??
         UserRules.confirm(password, confirmPassword);
@@ -135,8 +136,10 @@ class AuthService {
     }
     try {
       final user = await _users.findByUsername(name);
-      final passwordOk =
-          _hasher.verify(password, user?.passwordHash ?? _dummyHash);
+      final passwordOk = _hasher.verify(
+        password,
+        user?.passwordHash ?? _dummyHash,
+      );
       if (user == null || !user.isActive || !passwordOk) {
         throw const ValidationException(_badCredentials);
       }
@@ -167,7 +170,8 @@ class AuthService {
     if (sessionUser == null) {
       throw const PermissionException('يجب تسجيل الدخول أولاً');
     }
-    final error = UserRules.password(newPassword) ??
+    final error =
+        UserRules.password(newPassword) ??
         UserRules.confirm(newPassword, confirmPassword);
     if (error != null) throw ValidationException(error);
 

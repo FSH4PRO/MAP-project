@@ -70,9 +70,7 @@ class ReportService {
   int _requireInstructorId() {
     final id = _session.instructorId;
     if (id == null) {
-      throw const PermissionException(
-        'لا يوجد ارتباط مدرس بالحساب',
-      );
+      throw const PermissionException('لا يوجد ارتباط مدرس بالحساب');
     }
     return id;
   }
@@ -106,7 +104,9 @@ class ReportService {
     if (filter.fromDate != null &&
         filter.toDate != null &&
         filter.fromDate!.compareTo(filter.toDate!) > 0) {
-      throw const ValidationException('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');
+      throw const ValidationException(
+        'تاريخ البداية يجب ألا يكون بعد تاريخ النهاية',
+      );
     }
   }
 

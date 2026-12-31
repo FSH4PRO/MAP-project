@@ -27,13 +27,17 @@ void main() {
     await context.auth.login(username, testPassword);
   }
 
-  Future<int> lecture(int section, int offset, String start, String end) async =>
-      (await context.lectures.createLecture(
-        sectionId: section,
-        lectureDate: day(offset),
-        startTime: start,
-        endTime: end,
-      )).id!;
+  Future<int> lecture(
+    int section,
+    int offset,
+    String start,
+    String end,
+  ) async => (await context.lectures.createLecture(
+    sectionId: section,
+    lectureDate: day(offset),
+    startTime: start,
+    endTime: end,
+  )).id!;
 
   setUp(() async {
     context = IntegrationContext();
@@ -78,10 +82,7 @@ void main() {
       studentNumber: 'S2',
       fullName: 'طالب آخر',
     )).id!;
-    await context.enrollments.enrollStudent(
-      studentId: student,
-      sectionId: own,
-    );
+    await context.enrollments.enrollStudent(studentId: student, sectionId: own);
   });
   tearDown(() => context.dispose());
 

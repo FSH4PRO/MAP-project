@@ -32,59 +32,87 @@ void main() {
       Permission.recordAttendance,
       Permission.editAttendance,
     ]) {
-      expect(RolePermissions.has(UserRole.supervisor, p), isFalse, reason: '$p');
+      expect(
+        RolePermissions.has(UserRole.supervisor, p),
+        isFalse,
+        reason: '$p',
+      );
     }
-    expect(RolePermissions.has(UserRole.supervisor, Permission.viewReports),
-        isTrue);
+    expect(
+      RolePermissions.has(UserRole.supervisor, Permission.viewReports),
+      isTrue,
+    );
   });
 
   test('only admin manages users', () {
     for (final r in UserRole.values) {
-      expect(RolePermissions.has(r, Permission.manageUsers),
-          r == UserRole.admin);
+      expect(
+        RolePermissions.has(r, Permission.manageUsers),
+        r == UserRole.admin,
+      );
     }
   });
 
   test('only admin and instructor record attendance', () {
     for (final r in UserRole.values) {
-      expect(RolePermissions.has(r, Permission.recordAttendance),
-          r == UserRole.admin || r == UserRole.instructor);
+      expect(
+        RolePermissions.has(r, Permission.recordAttendance),
+        r == UserRole.admin || r == UserRole.instructor,
+      );
     }
   });
 
   test('registrar manages academic data but cannot take attendance', () {
-    expect(RolePermissions.has(UserRole.registrar, Permission.manageStudents),
-        isTrue);
-    expect(RolePermissions.has(UserRole.registrar, Permission.recordAttendance),
-        isFalse);
+    expect(
+      RolePermissions.has(UserRole.registrar, Permission.manageStudents),
+      isTrue,
+    );
+    expect(
+      RolePermissions.has(UserRole.registrar, Permission.recordAttendance),
+      isFalse,
+    );
   });
 
   group('SessionContext', () {
     test('require throws when logged out', () {
-      expect(() => SessionContext().require(Permission.viewDashboard),
-          throwsA(isA<PermissionException>()));
+      expect(
+        () => SessionContext().require(Permission.viewDashboard),
+        throwsA(isA<PermissionException>()),
+      );
     });
 
     test('require passes / throws by role', () {
       final s = sessionFor(UserRole.supervisor);
       expect(() => s.require(Permission.viewReports), returnsNormally);
-      expect(() => s.require(Permission.manageStudents),
-          throwsA(isA<PermissionException>()));
+      expect(
+        () => s.require(Permission.manageStudents),
+        throwsA(isA<PermissionException>()),
+      );
     });
 
     test('requireOwnSection', () {
-      expect(() => sessionFor(UserRole.admin).requireOwnSection(99),
-          returnsNormally);
       expect(
-          () => sessionFor(UserRole.instructor, instructorId: 5)
-              .requireOwnSection(5),
-          returnsNormally);
+        () => sessionFor(UserRole.admin).requireOwnSection(99),
+        returnsNormally,
+      );
       expect(
-          () => sessionFor(UserRole.instructor, instructorId: 5)
-              .requireOwnSection(6),
-          throwsA(isA<PermissionException>()));
-      expect(() => sessionFor(UserRole.registrar).requireOwnSection(1),
-          throwsA(isA<PermissionException>()));
+        () => sessionFor(
+          UserRole.instructor,
+          instructorId: 5,
+        ).requireOwnSection(5),
+        returnsNormally,
+      );
+      expect(
+        () => sessionFor(
+          UserRole.instructor,
+          instructorId: 5,
+        ).requireOwnSection(6),
+        throwsA(isA<PermissionException>()),
+      );
+      expect(
+        () => sessionFor(UserRole.registrar).requireOwnSection(1),
+        throwsA(isA<PermissionException>()),
+      );
     });
 
     test('clear logs out', () {

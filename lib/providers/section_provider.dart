@@ -67,16 +67,15 @@ class SectionProvider extends ChangeNotifier {
     required String sectionNumber,
     required String semester,
     required String academicYear,
-  }) =>
-      _run(
-        () => _service.createSection(
-          subjectId: subjectId,
-          instructorId: instructorId,
-          sectionNumber: sectionNumber,
-          semester: semester,
-          academicYear: academicYear,
-        ),
-      );
+  }) => _run(
+    () => _service.createSection(
+      subjectId: subjectId,
+      instructorId: instructorId,
+      sectionNumber: sectionNumber,
+      semester: semester,
+      academicYear: academicYear,
+    ),
+  );
 
   Future<bool> update({
     required int id,
@@ -85,17 +84,16 @@ class SectionProvider extends ChangeNotifier {
     required String sectionNumber,
     required String semester,
     required String academicYear,
-  }) =>
-      _run(
-        () => _service.updateSection(
-          id: id,
-          subjectId: subjectId,
-          instructorId: instructorId,
-          sectionNumber: sectionNumber,
-          semester: semester,
-          academicYear: academicYear,
-        ),
-      );
+  }) => _run(
+    () => _service.updateSection(
+      id: id,
+      subjectId: subjectId,
+      instructorId: instructorId,
+      sectionNumber: sectionNumber,
+      semester: semester,
+      academicYear: academicYear,
+    ),
+  );
 
   Future<bool> delete(int sectionId) =>
       _run(() => _service.deleteSection(sectionId));

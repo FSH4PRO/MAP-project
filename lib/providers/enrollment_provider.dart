@@ -55,10 +55,7 @@ class EnrollmentProvider extends ChangeNotifier {
     final sectionId = _sectionId;
     if (sectionId == null) return Future.value(false);
     return _run(
-      () => _service.enrollStudent(
-        studentId: studentId,
-        sectionId: sectionId,
-      ),
+      () => _service.enrollStudent(studentId: studentId, sectionId: sectionId),
     );
   }
 

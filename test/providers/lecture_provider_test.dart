@@ -71,8 +71,7 @@ void main() {
 }
 
 class _ControlledLectureService extends LectureService {
-  _ControlledLectureService()
-    : this._(DatabaseHelper.forTesting());
+  _ControlledLectureService() : this._(DatabaseHelper.forTesting());
 
   _ControlledLectureService._(DatabaseHelper database)
     : super(

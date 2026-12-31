@@ -51,27 +51,27 @@ class AuthProvider extends ChangeNotifier {
     required String username,
     required String password,
     required String confirmPassword,
-  }) =>
-      _run(() async {
-        await _auth.createFirstAdmin(
-          fullName: fullName,
-          username: username,
-          password: password,
-          confirmPassword: confirmPassword,
-        );
-        _needsFirstRun = false;
-      });
+  }) => _run(() async {
+    await _auth.createFirstAdmin(
+      fullName: fullName,
+      username: username,
+      password: password,
+      confirmPassword: confirmPassword,
+    );
+    _needsFirstRun = false;
+  });
 
   Future<bool> changePassword({
     required String currentPassword,
     required String newPassword,
     required String confirmPassword,
-  }) =>
-      _run(() => _auth.changePassword(
-            currentPassword: currentPassword,
-            newPassword: newPassword,
-            confirmPassword: confirmPassword,
-          ));
+  }) => _run(
+    () => _auth.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    ),
+  );
 
   Future<void> logout() async {
     _auth.logout();

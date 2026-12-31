@@ -126,6 +126,7 @@ class UserService {
       throw DbErrors.translate(e);
     }
   }
+
   /// Edits name and email only. Admin only.
   Future<void> updateUser({
     required int userId,

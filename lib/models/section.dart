@@ -29,27 +29,27 @@ class Section {
   final int enrolledCount;
 
   factory Section.fromMap(Map<String, Object?> map) => Section(
-        id: map['id'] as int?,
-        subjectId: map['subject_id'] as int,
-        instructorId: map['instructor_id'] as int,
-        sectionNumber: map['section_number'] as String,
-        semester: map['semester'] as String,
-        academicYear: map['academic_year'] as String,
-        subjectCode: map['subject_code'] as String?,
-        subjectName: map['subject_name'] as String?,
-        instructorName: map['instructor_name'] as String?,
-        enrolledCount: (map['enrolled_count'] as int?) ?? 0,
-      );
+    id: map['id'] as int?,
+    subjectId: map['subject_id'] as int,
+    instructorId: map['instructor_id'] as int,
+    sectionNumber: map['section_number'] as String,
+    semester: map['semester'] as String,
+    academicYear: map['academic_year'] as String,
+    subjectCode: map['subject_code'] as String?,
+    subjectName: map['subject_name'] as String?,
+    instructorName: map['instructor_name'] as String?,
+    enrolledCount: (map['enrolled_count'] as int?) ?? 0,
+  );
 
   /// Only database columns are written. Joined labels are read-only.
   Map<String, Object?> toMap() => {
-        if (id != null) 'id': id,
-        'subject_id': subjectId,
-        'instructor_id': instructorId,
-        'section_number': sectionNumber,
-        'semester': semester,
-        'academic_year': academicYear,
-      };
+    if (id != null) 'id': id,
+    'subject_id': subjectId,
+    'instructor_id': instructorId,
+    'section_number': sectionNumber,
+    'semester': semester,
+    'academic_year': academicYear,
+  };
 
   Section copyWith({
     int? id,
@@ -58,19 +58,18 @@ class Section {
     String? sectionNumber,
     String? semester,
     String? academicYear,
-  }) =>
-      Section(
-        id: id ?? this.id,
-        subjectId: subjectId ?? this.subjectId,
-        instructorId: instructorId ?? this.instructorId,
-        sectionNumber: sectionNumber ?? this.sectionNumber,
-        semester: semester ?? this.semester,
-        academicYear: academicYear ?? this.academicYear,
-        subjectCode: subjectCode,
-        subjectName: subjectName,
-        instructorName: instructorName,
-        enrolledCount: enrolledCount,
-      );
+  }) => Section(
+    id: id ?? this.id,
+    subjectId: subjectId ?? this.subjectId,
+    instructorId: instructorId ?? this.instructorId,
+    sectionNumber: sectionNumber ?? this.sectionNumber,
+    semester: semester ?? this.semester,
+    academicYear: academicYear ?? this.academicYear,
+    subjectCode: subjectCode,
+    subjectName: subjectName,
+    instructorName: instructorName,
+    enrolledCount: enrolledCount,
+  );
 
   String get displayName =>
       '${subjectName ?? 'مادة غير معروفة'} - شعبة $sectionNumber';

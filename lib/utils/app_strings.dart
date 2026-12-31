@@ -63,7 +63,8 @@ class AppStrings {
   static const attendanceRate = 'نسبة الحضور';
   static const lectureNumber = 'رقم المحاضرة';
   static const student = 'الطالب';
-  static const searchStudentLectureNotes = 'ابحث باسم الطالب أو المحاضرة أو الملاحظات';
+  static const searchStudentLectureNotes =
+      'ابحث باسم الطالب أو المحاضرة أو الملاحظات';
   static const anyStatus = 'كل الحالات';
   static const allStatuses = 'جميع الحالات';
   static const allLectures = 'جميع المحاضرات';
@@ -78,7 +79,8 @@ class AppStrings {
   static const searchStudentNameOrNumber = 'ابحث باسم الطالب أو رقمه';
   static const attendanceRecords = 'سجلات الحضور';
   static const noMatchingAttendance = 'لا توجد سجلات حضور تطابق عناصر التصفية';
-  static const noActiveEnrolledStudents = 'لا يوجد طلاب نشطون مسجلون في هذه الشعبة';
+  static const noActiveEnrolledStudents =
+      'لا يوجد طلاب نشطون مسجلون في هذه الشعبة';
   static const refreshLectures = 'تحديث المحاضرات';
   static const refreshHistory = 'تحديث السجل';
   static const refreshReport = 'تحديث التقرير';

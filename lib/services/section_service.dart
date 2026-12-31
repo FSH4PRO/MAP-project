@@ -49,9 +49,7 @@ class SectionService {
     try {
       final all = await _sections.findAll();
       if (_session.role != UserRole.instructor) return all;
-      return all
-          .where((s) => s.instructorId == _session.instructorId)
-          .toList();
+      return all.where((s) => s.instructorId == _session.instructorId).toList();
     } catch (e) {
       throw DbErrors.translate(e);
     }

@@ -95,8 +95,9 @@ class _UsersListScreenState extends State<UsersListScreen> {
             final isMe = u.id == myId;
             return Card(
               child: ListTile(
-                  onTap: () => Navigator.of(context)
-                    .pushNamed(AppRoutes.userDetails, arguments: u.id),
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRoutes.userDetails, arguments: u.id),
                 leading: CircleAvatar(
                   child: Text(
                     u.fullName.isEmpty
@@ -115,8 +116,9 @@ class _UsersListScreenState extends State<UsersListScreen> {
                     IconButton(
                       icon: const Icon(Icons.edit_outlined),
                       tooltip: AppStrings.editUser,
-                      onPressed: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.addUser, arguments: u),
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).pushNamed(AppRoutes.addUser, arguments: u),
                     ),
                     Switch(
                       value: u.isActive,

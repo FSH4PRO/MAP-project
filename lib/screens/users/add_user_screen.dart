@@ -86,9 +86,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
     if (!mounted || !ok) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          _isEdit ? AppStrings.userSaved : AppStrings.userCreated,
-        ),
+        content: Text(_isEdit ? AppStrings.userSaved : AppStrings.userCreated),
       ),
     );
     Navigator.of(context).pop();

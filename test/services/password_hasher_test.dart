@@ -22,8 +22,10 @@ void main() {
 
   test('tampered or malformed hashes never verify', () {
     final parts = hasher.hash('secret1').split(r'$');
-    expect(hasher.verify('secret1', [parts[0], parts[1], 'AAAA'].join(r'$')),
-        isFalse);
+    expect(
+      hasher.verify('secret1', [parts[0], parts[1], 'AAAA'].join(r'$')),
+      isFalse,
+    );
     expect(hasher.verify('secret1', 'plaintext'), isFalse);
     expect(hasher.verify('secret1', r'abc$x$y'), isFalse);
     expect(hasher.verify('secret1', r'99999999$x$y'), isFalse);

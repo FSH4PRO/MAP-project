@@ -87,9 +87,7 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
         .map((item) => item.studentId)
         .toSet();
     final available = students
-        .where(
-          (student) => student.isActive && !activeIds.contains(student.id),
-        )
+        .where((student) => student.isActive && !activeIds.contains(student.id))
         .toList();
 
     if (available.isEmpty) {

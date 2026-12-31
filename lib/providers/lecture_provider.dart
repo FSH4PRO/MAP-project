@@ -102,16 +102,15 @@ class LectureProvider extends ChangeNotifier {
     required String startTime,
     required String endTime,
     String? topic,
-  }) =>
-      _run(
-        () => _service.createLecture(
-          sectionId: sectionId,
-          lectureDate: lectureDate,
-          startTime: startTime,
-          endTime: endTime,
-          topic: topic,
-        ),
-      );
+  }) => _run(
+    () => _service.createLecture(
+      sectionId: sectionId,
+      lectureDate: lectureDate,
+      startTime: startTime,
+      endTime: endTime,
+      topic: topic,
+    ),
+  );
 
   Future<bool> update({
     required int id,
@@ -120,28 +119,27 @@ class LectureProvider extends ChangeNotifier {
     required String startTime,
     required String endTime,
     String? topic,
-  }) =>
-      _run(
-        () => _service.updateLecture(
-          id: id,
-          sectionId: sectionId,
-          lectureDate: lectureDate,
-          startTime: startTime,
-          endTime: endTime,
-          topic: topic,
-        ),
-      );
+  }) => _run(
+    () => _service.updateLecture(
+      id: id,
+      sectionId: sectionId,
+      lectureDate: lectureDate,
+      startTime: startTime,
+      endTime: endTime,
+      topic: topic,
+    ),
+  );
 
   Future<bool> cancel(int lectureId) =>
       _run(() => _service.cancelLecture(lectureId));
 
   Future<List<Lecture>> _fetch() => _service.listLectures(
-        query: _query.isEmpty ? null : _query,
-        dateFrom: _filter.dateFrom,
-        dateTo: _filter.dateTo,
-        subjectId: _filter.subjectId,
-        instructorFilterId: _filter.instructorId,
-      );
+    query: _query.isEmpty ? null : _query,
+    dateFrom: _filter.dateFrom,
+    dateTo: _filter.dateTo,
+    subjectId: _filter.subjectId,
+    instructorFilterId: _filter.instructorId,
+  );
 
   Future<bool> _run(Future<Object?> Function() action) async {
     _busy = true;

@@ -19,11 +19,8 @@ class UserDetailsScreen extends StatelessWidget {
     return DateFormat('yyyy-MM-dd HH:mm').format(date.toLocal());
   }
 
-  Widget _row(IconData icon, String label, String value) => ListTile(
-        leading: Icon(icon),
-        title: Text(label),
-        subtitle: Text(value),
-      );
+  Widget _row(IconData icon, String label, String value) =>
+      ListTile(leading: Icon(icon), title: Text(label), subtitle: Text(value));
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +40,9 @@ class UserDetailsScreen extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.edit_outlined),
               tooltip: AppStrings.editUser,
-              onPressed: () => Navigator.of(context)
-                  .pushNamed(AppRoutes.addUser, arguments: current),
+              onPressed: () => Navigator.of(
+                context,
+              ).pushNamed(AppRoutes.addUser, arguments: current),
             ),
         ],
       ),
@@ -53,21 +51,32 @@ class UserDetailsScreen extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.all(AppConstants.pagePadding),
               children: [
-                _row(Icons.badge_outlined, AppStrings.fullName,
-                    current.fullName),
-                _row(Icons.person_outline, AppStrings.username,
-                    current.username),
-                _row(Icons.email_outlined, AppStrings.emailLabel,
-                    current.email ?? '-'),
-                _row(Icons.security, AppStrings.role,
-                    current.role.arabicLabel),
+                _row(
+                  Icons.badge_outlined,
+                  AppStrings.fullName,
+                  current.fullName,
+                ),
+                _row(
+                  Icons.person_outline,
+                  AppStrings.username,
+                  current.username,
+                ),
+                _row(
+                  Icons.email_outlined,
+                  AppStrings.emailLabel,
+                  current.email ?? '-',
+                ),
+                _row(Icons.security, AppStrings.role, current.role.arabicLabel),
                 _row(
                   Icons.toggle_on_outlined,
                   AppStrings.status,
                   current.isActive ? AppStrings.active : AppStrings.inactive,
                 ),
-                _row(Icons.calendar_today_outlined, AppStrings.createdAt,
-                    _formatDate(current.createdAt)),
+                _row(
+                  Icons.calendar_today_outlined,
+                  AppStrings.createdAt,
+                  _formatDate(current.createdAt),
+                ),
               ],
             ),
     );

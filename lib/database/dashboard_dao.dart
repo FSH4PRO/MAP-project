@@ -73,16 +73,13 @@ class DashboardDao {
   Future<int> countAttendanceRecords({int? instructorId}) async {
     final db = await _db;
     final scope = instructorId == null ? '' : 'AND sec.instructor_id = ?';
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT COUNT(*) AS total
       FROM attendance a
       JOIN lectures l ON l.id = a.lecture_id
       JOIN sections sec ON sec.id = l.section_id
       WHERE 1 = 1 $scope
-      ''',
-      instructorId == null ? const [] : [instructorId],
-    );
+      ''', instructorId == null ? const [] : [instructorId]);
     return rows.single['total'] as int? ?? 0;
   }
 

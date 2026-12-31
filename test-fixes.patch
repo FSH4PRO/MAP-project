@@ -1,0 +1,38 @@
+diff --git a/test/providers/attendance_provider_test.dart b/test/providers/attendance_provider_test.dart
+index 1a61bdd..929ddda 100644
+--- a/test/providers/attendance_provider_test.dart
++++ b/test/providers/attendance_provider_test.dart
+@@ -228,8 +228,15 @@ void main() {
+         findsOneWidget,
+       );
+       expect(find.text(AppStrings.attendanceSaved), findsNothing);
+-      expect(_saveButton(tester).onPressed, isNull);
+       expect(provider.error, 'Attendance save rejected');
++
++      // A failed save stays retryable, and the retry clears the error.
++      expect(_saveButton(tester).onPressed, isNotNull);
++      service.saveError = null;
++      await tester.tap(find.byKey(const ValueKey('take-attendance-save')));
++      await tester.pumpAndSettle();
++      expect(service.savedRecords, hasLength(1));
++      expect(provider.error, isNull);
+     });
+ 
+     testWidgets('empty roster cannot be submitted', (tester) async {
+diff --git a/test/screens/attendance_history_screen_test.dart b/test/screens/attendance_history_screen_test.dart
+index e9bbda5..d278ee8 100644
+--- a/test/screens/attendance_history_screen_test.dart
++++ b/test/screens/attendance_history_screen_test.dart
+@@ -160,6 +160,12 @@ void main() {
+       await tester.tap(fromDateButton);
+       await tester.pumpAndSettle();
+       expect(find.byType(DatePickerDialog), findsOneWidget);
++      // The picker opens on the current month; on its last day, tomorrow is
++      // on the next page.
++      if (tomorrow.month != DateTime.now().month) {
++        await tester.tap(find.byTooltip('Next month'));
++        await tester.pumpAndSettle();
++      }
+       await tester.tap(find.text('${tomorrow.day}').last);
+       await tester.pumpAndSettle();
+       await tester.tap(find.text('OK'));

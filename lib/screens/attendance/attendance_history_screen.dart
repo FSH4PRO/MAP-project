@@ -250,18 +250,21 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                                 const DropdownMenuItem<int?>(
                                   child: Text(AppStrings.allSubjects),
                                 ),
-                                ...context.watch<LectureProvider>().subjectOptions.map(
-                                  (subject) => DropdownMenuItem<int?>(
-                                    key: ValueKey(
-                                      'attendance-history-subject-option-${subject.id}',
+                                ...context
+                                    .watch<LectureProvider>()
+                                    .subjectOptions
+                                    .map(
+                                      (subject) => DropdownMenuItem<int?>(
+                                        key: ValueKey(
+                                          'attendance-history-subject-option-${subject.id}',
+                                        ),
+                                        value: subject.id,
+                                        child: Text(
+                                          subject.label,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
                                     ),
-                                    value: subject.id,
-                                    child: Text(
-                                      subject.label,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
                               ],
                               onChanged: (value) {
                                 setState(() => _subjectId = value);

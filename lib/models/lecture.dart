@@ -42,32 +42,32 @@ class Lecture {
   bool get isScheduled => status == scheduledStatus;
 
   factory Lecture.fromMap(Map<String, Object?> map) => Lecture(
-        id: map['id'] as int?,
-        sectionId: map['section_id'] as int,
-        lectureDate: map['lecture_date'] as String,
-        startTime: map['start_time'] as String,
-        endTime: map['end_time'] as String,
-        topic: map['topic'] as String?,
-        status: map['status'] as String? ?? scheduledStatus,
-        createdAt: map['created_at'] as String?,
-        subjectId: map['subject_id'] as int?,
-        subjectName: map['subject_name'] as String?,
-        sectionNumber: map['section_number'] as String?,
-        semester: map['semester'] as String?,
-        academicYear: map['academic_year'] as String?,
-        instructorName: map['instructor_name'] as String?,
-      );
+    id: map['id'] as int?,
+    sectionId: map['section_id'] as int,
+    lectureDate: map['lecture_date'] as String,
+    startTime: map['start_time'] as String,
+    endTime: map['end_time'] as String,
+    topic: map['topic'] as String?,
+    status: map['status'] as String? ?? scheduledStatus,
+    createdAt: map['created_at'] as String?,
+    subjectId: map['subject_id'] as int?,
+    subjectName: map['subject_name'] as String?,
+    sectionNumber: map['section_number'] as String?,
+    semester: map['semester'] as String?,
+    academicYear: map['academic_year'] as String?,
+    instructorName: map['instructor_name'] as String?,
+  );
 
   Map<String, Object?> toMap() => {
-        if (id != null) 'id': id,
-        'section_id': sectionId,
-        'lecture_date': lectureDate,
-        'start_time': startTime,
-        'end_time': endTime,
-        'topic': topic,
-        'status': status,
-        if (createdAt != null) 'created_at': createdAt,
-      };
+    if (id != null) 'id': id,
+    'section_id': sectionId,
+    'lecture_date': lectureDate,
+    'start_time': startTime,
+    'end_time': endTime,
+    'topic': topic,
+    'status': status,
+    if (createdAt != null) 'created_at': createdAt,
+  };
 
   Lecture copyWith({
     int? sectionId,
@@ -77,23 +77,22 @@ class Lecture {
     String? topic,
     String? status,
     int? subjectId,
-  }) =>
-      Lecture(
-        id: id,
-        sectionId: sectionId ?? this.sectionId,
-        lectureDate: lectureDate ?? this.lectureDate,
-        startTime: startTime ?? this.startTime,
-        endTime: endTime ?? this.endTime,
-        topic: topic ?? this.topic,
-        status: status ?? this.status,
-        createdAt: createdAt,
-        subjectId: subjectId ?? this.subjectId,
-        subjectName: subjectName,
-        sectionNumber: sectionNumber,
-        semester: semester,
-        academicYear: academicYear,
-        instructorName: instructorName,
-      );
+  }) => Lecture(
+    id: id,
+    sectionId: sectionId ?? this.sectionId,
+    lectureDate: lectureDate ?? this.lectureDate,
+    startTime: startTime ?? this.startTime,
+    endTime: endTime ?? this.endTime,
+    topic: topic ?? this.topic,
+    status: status ?? this.status,
+    createdAt: createdAt,
+    subjectId: subjectId ?? this.subjectId,
+    subjectName: subjectName,
+    sectionNumber: sectionNumber,
+    semester: semester,
+    academicYear: academicYear,
+    instructorName: instructorName,
+  );
 }
 
 /// One choice in a filter drop-down (a subject or an instructor).

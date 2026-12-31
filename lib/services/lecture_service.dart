@@ -116,7 +116,9 @@ class LectureService {
       }
       _session.requireOwnSection(section.instructorId);
       if (_startsInFuture(lecture)) {
-        throw const ValidationException('لا يمكن تسجيل الحضور قبل بدء المحاضرة');
+        throw const ValidationException(
+          'لا يمكن تسجيل الحضور قبل بدء المحاضرة',
+        );
       }
       return lecture;
     } catch (e) {
