@@ -40,6 +40,7 @@ class RolePermissions {
       Permission.viewDashboard,
       Permission.viewStudents,
       Permission.viewLectures,
+      Permission.manageLectures,
       Permission.recordAttendance,
       Permission.editAttendance,
       Permission.viewAttendance,

@@ -6,6 +6,7 @@ import '../errors/app_exception.dart';
 import '../models/enums.dart';
 import '../models/instructor.dart';
 import '../models/user.dart';
+import '../utils/arabic_text.dart';
 import 'auth_service.dart' show PasswordHasher;
 import 'session_context.dart';
 import 'user_rules.dart';
@@ -20,7 +21,7 @@ class InstructorService {
     required this._session,
     this._hasher = const PasswordHasher(),
   }) : _users = userDao,
-      _instructors = instructorDao;
+       _instructors = instructorDao;
 
   final UserDao _users;
   final InstructorDao _instructors;
@@ -54,11 +55,14 @@ class InstructorService {
     // Creating an instructor also creates a login account.
     _session.require(Permission.manageInstructors);
     _session.require(Permission.manageUsers);
+    final normalizedEmployeeNumber = employeeNumber == null
+        ? null
+        : normalizeNumericInput(employeeNumber);
     final error =
         UserRules.fullName(fullName) ??
         UserRules.username(username) ??
         UserRules.email(email) ??
-        UserRules.employeeNumber(employeeNumber) ??
+        UserRules.employeeNumber(normalizedEmployeeNumber) ??
         UserRules.password(password) ??
         UserRules.confirm(password, confirmPassword);
     if (error != null) throw ValidationException(error);
@@ -88,7 +92,7 @@ class InstructorService {
           instructorId = await _instructors.insert(
             Instructor(
               userId: userId,
-              employeeNumber: UserRules.blankToNull(employeeNumber),
+              employeeNumber: UserRules.blankToNull(normalizedEmployeeNumber),
               specialization: UserRules.blankToNull(specialization),
             ),
             executor: txn,
@@ -116,10 +120,13 @@ class InstructorService {
     String? specialization,
   }) async {
     _session.require(Permission.manageInstructors);
+    final normalizedEmployeeNumber = employeeNumber == null
+        ? null
+        : normalizeNumericInput(employeeNumber);
     final error =
         UserRules.fullName(fullName) ??
         UserRules.email(email) ??
-        UserRules.employeeNumber(employeeNumber);
+        UserRules.employeeNumber(normalizedEmployeeNumber);
     if (error != null) throw ValidationException(error);
 
     final cleanEmail = UserRules.blankToNull(email);
@@ -148,7 +155,7 @@ class InstructorService {
         try {
           await _instructors.updateDetails(
             instructorId,
-            employeeNumber: UserRules.blankToNull(employeeNumber),
+            employeeNumber: UserRules.blankToNull(normalizedEmployeeNumber),
             specialization: UserRules.blankToNull(specialization),
             executor: txn,
           );

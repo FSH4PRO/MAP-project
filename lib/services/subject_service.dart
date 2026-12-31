@@ -3,6 +3,7 @@ import '../database/database_helper.dart';
 import '../database/subject_dao.dart';
 import '../errors/app_exception.dart';
 import '../models/subject.dart';
+import '../utils/arabic_text.dart';
 import '../utils/validators.dart' as validators;
 import 'session_context.dart';
 
@@ -41,18 +42,35 @@ class SubjectService {
   }) async {
     _session.require(Permission.manageSubjects);
 
-    final error =
-        validators.required(subjectCode, 'رمز المادة مطلوب') ??
-        validators.subjectCode(subjectCode) ??
-        validators.required(subjectName, 'اسم المادة مطلوب') ??
-        validators.positiveInt(creditHours, 'ساعات المادة');
-
-    if (error != null) {
-      throw ValidationException(error);
+    final normalizedCode = normalizeNumericInput(
+      subjectCode,
+    ).trim().toUpperCase();
+    String? error = validators.required(normalizedCode, 'رمز المادة مطلوب');
+    String? field = error == null ? null : 'subjectCode';
+    if (error == null) {
+      error = validators.subjectCode(normalizedCode);
+      field = error == null ? null : 'subjectCode';
     }
+    if (error == null) {
+      error = validators.required(subjectName, 'اسم المادة مطلوب');
+      field = error == null ? null : 'subjectName';
+    }
+    if (error == null) {
+      error = validators.maxLength(subjectName, 100, 'اسم المادة');
+      field = error == null ? null : 'subjectName';
+    }
+    if (error == null) {
+      error = validators.positiveInt(creditHours, 'ساعات المادة');
+      field = error == null ? null : 'creditHours';
+    }
+    if (error == null && department != null) {
+      error = validators.maxLength(department, 100, 'القسم');
+      field = error == null ? null : 'department';
+    }
+    if (error != null) throw ValidationException(error, field: field);
 
     final subject = Subject(
-      subjectCode: subjectCode.trim().toUpperCase(),
+      subjectCode: normalizedCode,
       subjectName: subjectName.trim(),
       creditHours: creditHours,
       department: validators.blankToNull(department)?.trim(),
@@ -66,7 +84,10 @@ class SubjectService {
           executor: txn,
         );
         if (existing != null) {
-          throw const ConflictException('رمز المادة مستخدم مسبقاً');
+          throw const ConflictException(
+            'رمز المادة مستخدم مسبقاً',
+            field: 'subjectCode',
+          );
         }
         final id = await _subjects.insert(subject, executor: txn);
         return subject.copyWith(id: id);
@@ -86,15 +107,32 @@ class SubjectService {
   }) async {
     _session.require(Permission.manageSubjects);
 
-    final error =
-        validators.required(subjectCode, 'رمز المادة مطلوب') ??
-        validators.subjectCode(subjectCode) ??
-        validators.required(subjectName, 'اسم المادة مطلوب') ??
-        validators.positiveInt(creditHours, 'ساعات المادة');
-
-    if (error != null) {
-      throw ValidationException(error);
+    final normalizedCode = normalizeNumericInput(
+      subjectCode,
+    ).trim().toUpperCase();
+    String? error = validators.required(normalizedCode, 'رمز المادة مطلوب');
+    String? field = error == null ? null : 'subjectCode';
+    if (error == null) {
+      error = validators.subjectCode(normalizedCode);
+      field = error == null ? null : 'subjectCode';
     }
+    if (error == null) {
+      error = validators.required(subjectName, 'اسم المادة مطلوب');
+      field = error == null ? null : 'subjectName';
+    }
+    if (error == null) {
+      error = validators.maxLength(subjectName, 100, 'اسم المادة');
+      field = error == null ? null : 'subjectName';
+    }
+    if (error == null) {
+      error = validators.positiveInt(creditHours, 'ساعات المادة');
+      field = error == null ? null : 'creditHours';
+    }
+    if (error == null && department != null) {
+      error = validators.maxLength(department, 100, 'القسم');
+      field = error == null ? null : 'department';
+    }
+    if (error != null) throw ValidationException(error, field: field);
 
     final current = await _subjects.findById(id);
     if (current == null) {
@@ -103,7 +141,7 @@ class SubjectService {
 
     final updated = Subject(
       id: current.id,
-      subjectCode: subjectCode.trim().toUpperCase(),
+      subjectCode: normalizedCode,
       subjectName: subjectName.trim(),
       creditHours: creditHours,
       department: validators.blankToNull(department)?.trim(),
@@ -119,7 +157,10 @@ class SubjectService {
             executor: txn,
           );
           if (existing != null && existing.id != id) {
-            throw const ConflictException('رمز المادة مستخدم مسبقاً');
+            throw const ConflictException(
+              'رمز المادة مستخدم مسبقاً',
+              field: 'subjectCode',
+            );
           }
         }
         await _subjects.update(updated, executor: txn);
@@ -143,21 +184,25 @@ class SubjectService {
     }
   }
 
-  Future<void> deleteSubject(int subjectId) async {
+  Future<DeleteResult> deleteSubject(int subjectId) async {
     _session.require(Permission.manageSubjects);
-    final existing = await _subjects.findById(subjectId);
-    if (existing == null) {
-      throw const NotFoundException('المادة غير موجودة');
-    }
     try {
-      final hasUsage = await _subjects.hasSectionUsage(subjectId);
-      if (hasUsage) {
-        await _subjects.setActive(subjectId, false);
-        throw const ValidationException(
-          'لا يمكن حذف المادة لأنها مرتبطة بشعب دراسية. تم تعطيلها فقط.',
+      return await _db.runInTransaction<DeleteResult>((txn) async {
+        final existing = await _subjects.findById(subjectId, executor: txn);
+        if (existing == null) {
+          throw const NotFoundException('المادة غير موجودة');
+        }
+        final hasUsage = await _subjects.hasSectionUsage(
+          subjectId,
+          executor: txn,
         );
-      }
-      await _subjects.deleteById(subjectId);
+        if (hasUsage) {
+          await _subjects.setActive(subjectId, false, executor: txn);
+          return DeleteResult.deactivated;
+        }
+        await _subjects.deleteById(subjectId, executor: txn);
+        return DeleteResult.deleted;
+      });
     } catch (e) {
       if (e is AppException) {
         rethrow;

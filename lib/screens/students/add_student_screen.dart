@@ -5,6 +5,7 @@ import '../../models/student.dart';
 import '../../providers/student_provider.dart';
 import '../../utils/app_strings.dart';
 import '../../utils/constants.dart';
+import '../../utils/arabic_text.dart';
 import '../../utils/validators.dart' as validators;
 import '../../widgets/app_text_field.dart';
 
@@ -63,6 +64,9 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
   }
 
   Future<void> _submit() async {
+    _studentNumber.text = normalizeNumericInput(_studentNumber.text).trim();
+    _phone.text = normalizeNumericInput(_phone.text).trim();
+    _year.text = normalizeNumericInput(_year.text).trim();
     if (!_formKey.currentState!.validate()) return;
 
     final provider = context.read<StudentProvider>();
@@ -122,6 +126,9 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                       keyboardType: TextInputType.text,
                       ltr: true,
                       validator: validators.studentNumber,
+                      forceErrorText: provider.fieldErrors['studentNumber'],
+                      onChanged: (_) =>
+                          provider.clearFieldError('studentNumber'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
@@ -130,6 +137,8 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                       textInputAction: TextInputAction.next,
                       validator: (v) =>
                           validators.required(v, 'اسم الطالب مطلوب'),
+                      forceErrorText: provider.fieldErrors['fullName'],
+                      onChanged: (_) => provider.clearFieldError('fullName'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
@@ -139,6 +148,8 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                       textInputAction: TextInputAction.next,
                       ltr: true,
                       validator: validators.email,
+                      forceErrorText: provider.fieldErrors['email'],
+                      onChanged: (_) => provider.clearFieldError('email'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
@@ -148,12 +159,16 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                       textInputAction: TextInputAction.next,
                       ltr: true,
                       validator: validators.phone,
+                      forceErrorText: provider.fieldErrors['phone'],
+                      onChanged: (_) => provider.clearFieldError('phone'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
                       label: 'القسم (اختياري)',
                       controller: _department,
                       textInputAction: TextInputAction.next,
+                      forceErrorText: provider.fieldErrors['department'],
+                      onChanged: (_) => provider.clearFieldError('department'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
@@ -163,12 +178,22 @@ class _AddStudentScreenState extends State<AddStudentScreen> {
                       textInputAction: TextInputAction.done,
                       ltr: true,
                       validator: validators.yearRange,
+                      forceErrorText: provider.fieldErrors['enrollmentYear'],
+                      onChanged: (_) =>
+                          provider.clearFieldError('enrollmentYear'),
                     ),
                     if (provider.error != null) ...[
                       const SizedBox(height: 14),
                       Text(
                         provider.error!,
                         style: TextStyle(color: scheme.error),
+                      ),
+                    ],
+                    if (provider.warning != null) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        provider.warning!,
+                        style: TextStyle(color: scheme.primary),
                       ),
                     ],
                     const SizedBox(height: 24),

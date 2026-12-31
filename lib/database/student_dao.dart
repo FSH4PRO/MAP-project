@@ -30,17 +30,18 @@ class StudentDao {
     bool includeInactive = true,
     DatabaseExecutor? executor,
   }) async {
-    final needle = normalizeArabic(query.trim());
+    final needle = normalizeSearchText(query.trim());
     final all = await findAll(
       includeInactive: includeInactive,
       executor: executor,
     );
     if (needle.isEmpty) return all;
+    final terms = needle.split(RegExp(r'\s+')).where((term) => term.isNotEmpty);
     return all.where((student) {
-      final haystack = normalizeArabic(
+      final haystack = normalizeSearchText(
         '${student.fullName} ${student.studentNumber}',
       );
-      return haystack.contains(needle);
+      return terms.every(haystack.contains);
     }).toList();
   }
 
@@ -167,22 +168,20 @@ class StudentDao {
 
   Future<List<StudentAttendance>> findAttendance(
     int studentId, {
+    int? instructorId,
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT sub.subject_name, sec.section_number, l.lecture_date,
              l.start_time, l.end_time, l.topic, a.attendance_status
       FROM attendance a
       JOIN lectures l ON l.id = a.lecture_id
       JOIN sections sec ON sec.id = l.section_id
       JOIN subjects sub ON sub.id = sec.subject_id
-      WHERE a.student_id = ?
+      WHERE a.student_id = ? ${instructorId == null ? '' : 'AND sec.instructor_id = ?'}
       ORDER BY l.lecture_date DESC, l.start_time DESC, a.id DESC
-      ''',
-      [studentId],
-    );
+      ''', instructorId == null ? [studentId] : [studentId, instructorId]);
     return rows.map(StudentAttendance.fromMap).toList();
   }
 }

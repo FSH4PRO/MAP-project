@@ -82,6 +82,12 @@ class AppDrawer extends StatelessWidget {
       Permission.viewAttendance,
     ),
     _Entry(
+      AppRoutes.attendanceCrud,
+      AppStrings.attendanceManagement,
+      Icons.edit_calendar,
+      Permission.viewAttendance,
+    ),
+    _Entry(
       AppRoutes.attendanceReport,
       AppStrings.attendanceReport,
       Icons.bar_chart,

@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../../config/app_routes.dart';
 import '../../config/permissions.dart';
+import '../../errors/app_exception.dart';
 import '../../providers/student_provider.dart';
 import '../../services/session_context.dart';
 import '../../widgets/confirmation_dialog.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/status_view.dart';
 import '../../widgets/student_card.dart';
+import '../../widgets/responsive_content.dart';
 
 class StudentsListScreen extends StatefulWidget {
   const StudentsListScreen({super.key});
@@ -66,7 +68,8 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
     final confirmed = await ConfirmationDialog.show(
       context,
       title: 'حذف الطالب',
-      message: 'هل تريد حذف الطالب؟ إذا كان لديه سجل حضور أو تسجيل، سيتم تعطيله فقط.',
+      message:
+          'هل تريد حذف الطالب؟ إذا كان لديه سجل حضور أو تسجيل، سيتم تعطيله فقط.',
       confirmText: 'حذف',
     );
     if (!confirmed || !mounted) return;
@@ -76,18 +79,32 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
     if (!mounted) return;
     if (success) {
       await _reload();
+      if (!mounted) return;
+      final message = provider.lastDeleteResult == DeleteResult.deactivated
+          ? 'تم تعطيل الطالب لوجود سجلات مرتبطة به'
+          : 'تم حذف الطالب بنجاح';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      if (provider.warning != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(provider.warning!)));
+      }
       return;
     }
     final message = provider.error ?? 'تعذّر حذف الطالب';
     await _reload();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openStudentForm({Object? student}) async {
-    await Navigator.of(context)
-        .pushNamed(AppRoutes.addStudent, arguments: student);
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.addStudent, arguments: student);
     if (mounted) await _reload();
   }
 
@@ -132,8 +149,7 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
               label: const Text('إضافة طالب'),
             )
           : null,
-      body: Padding(
-        padding: const EdgeInsets.all(12),
+      body: ResponsiveContent(
         child: Column(
           children: [
             SearchField(
@@ -164,36 +180,80 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, index) {
                       final student = provider.students[index];
-                      return StudentCard(
-                        student: student,
-                        onTap: () => Navigator.of(context).pushNamed(
-                          AppRoutes.studentDetails,
-                          arguments: student,
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: canManage
-                                  ? () => _openStudentForm(student: student)
-                                  : null,
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          final compact = constraints.maxWidth < 600;
+                          return StudentCard(
+                            student: student,
+                            onTap: () => Navigator.of(context).pushNamed(
+                              AppRoutes.studentDetails,
+                              arguments: student,
                             ),
-                            Switch(
-                              value: student.isActive,
-                              onChanged: canManage
-                                  ? (value) =>
-                                        _toggleStudentActive(student.id!, value)
-                                  : null,
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: canManage
-                                  ? () => _deleteStudent(student.id!)
-                                  : null,
-                            ),
-                          ],
-                        ),
+                            trailing: !canManage
+                                ? null
+                                : compact
+                                ? PopupMenuButton<String>(
+                                    onSelected: (action) {
+                                      if (action == 'edit') {
+                                        _openStudentForm(student: student);
+                                      } else if (action == 'toggle') {
+                                        _toggleStudentActive(
+                                          student.id!,
+                                          !student.isActive,
+                                        );
+                                      } else if (action == 'delete') {
+                                        _deleteStudent(student.id!);
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      const PopupMenuItem(
+                                        value: 'edit',
+                                        child: Text('تعديل'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'toggle',
+                                        child: Text(
+                                          student.isActive
+                                              ? 'إيقاف الطالب'
+                                              : 'تفعيل الطالب',
+                                        ),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('حذف'),
+                                      ),
+                                    ],
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.edit_outlined),
+                                        onPressed: canManage
+                                            ? () => _openStudentForm(
+                                                student: student,
+                                              )
+                                            : null,
+                                      ),
+                                      Switch(
+                                        value: student.isActive,
+                                        onChanged: canManage
+                                            ? (value) => _toggleStudentActive(
+                                                student.id!,
+                                                value,
+                                              )
+                                            : null,
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline),
+                                        onPressed: canManage
+                                            ? () => _deleteStudent(student.id!)
+                                            : null,
+                                      ),
+                                    ],
+                                  ),
+                          );
+                        },
                       );
                     },
                   ),

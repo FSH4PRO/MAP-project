@@ -5,6 +5,7 @@ import '../../models/subject.dart';
 import '../../providers/subject_provider.dart';
 import '../../utils/app_strings.dart';
 import '../../utils/constants.dart';
+import '../../utils/arabic_text.dart';
 import '../../utils/validators.dart' as validators;
 import '../../widgets/app_text_field.dart';
 
@@ -57,6 +58,8 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
   }
 
   Future<void> _submit() async {
+    _code.text = normalizeNumericInput(_code.text).trim().toUpperCase();
+    _creditHours.text = normalizeNumericInput(_creditHours.text).trim();
     if (!_formKey.currentState!.validate()) return;
 
     final provider = context.read<SubjectProvider>();
@@ -78,9 +81,7 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
     if (!mounted || !ok) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_isEdit ? 'تم تعديل المادة' : 'تمت إضافة المادة'),
-      ),
+      SnackBar(content: Text(_isEdit ? 'تم تعديل المادة' : 'تمت إضافة المادة')),
     );
     Navigator.of(context).pop();
   }
@@ -91,15 +92,15 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEdit ? 'تعديل مادة' : 'إضافة مادة'),
-      ),
+      appBar: AppBar(title: Text(_isEdit ? 'تعديل مادة' : 'إضافة مادة')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppConstants.formPadding),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppConstants.formMaxWidth),
+              constraints: const BoxConstraints(
+                maxWidth: AppConstants.formMaxWidth,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -111,13 +112,18 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
                       ltr: true,
                       textInputAction: TextInputAction.next,
                       validator: validators.subjectCode,
+                      forceErrorText: provider.fieldErrors['subjectCode'],
+                      onChanged: (_) => provider.clearFieldError('subjectCode'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
                       label: 'اسم المادة',
                       controller: _name,
                       textInputAction: TextInputAction.next,
-                      validator: (v) => validators.required(v, 'اسم المادة مطلوب'),
+                      validator: (v) =>
+                          validators.required(v, 'اسم المادة مطلوب'),
+                      forceErrorText: provider.fieldErrors['subjectName'],
+                      onChanged: (_) => provider.clearFieldError('subjectName'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
@@ -126,19 +132,31 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
                       keyboardType: TextInputType.number,
                       ltr: true,
                       textInputAction: TextInputAction.next,
-                      validator: (v) => validators.positiveInt(v, 'عدد الساعات'),
+                      validator: (v) =>
+                          validators.positiveInt(v, 'عدد الساعات'),
+                      forceErrorText: provider.fieldErrors['creditHours'],
+                      onChanged: (_) => provider.clearFieldError('creditHours'),
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
                       label: 'القسم (اختياري)',
                       controller: _department,
                       textInputAction: TextInputAction.done,
+                      forceErrorText: provider.fieldErrors['department'],
+                      onChanged: (_) => provider.clearFieldError('department'),
                     ),
                     if (provider.error != null) ...[
                       const SizedBox(height: 12),
                       Text(
                         provider.error!,
                         style: TextStyle(color: scheme.error),
+                      ),
+                    ],
+                    if (provider.warning != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        provider.warning!,
+                        style: TextStyle(color: scheme.primary),
                       ),
                     ],
                     const SizedBox(height: 24),

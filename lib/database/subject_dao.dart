@@ -11,7 +11,10 @@ class SubjectDao {
   Future<DatabaseExecutor> _db(DatabaseExecutor? executor) async =>
       executor ?? await _helper.database;
 
-  Future<List<Subject>> findAll({bool includeInactive = true, DatabaseExecutor? executor}) async {
+  Future<List<Subject>> findAll({
+    bool includeInactive = true,
+    DatabaseExecutor? executor,
+  }) async {
     final db = await _db(executor);
     final where = includeInactive ? null : 'is_active = 1';
     final rows = await db.query(
@@ -27,14 +30,18 @@ class SubjectDao {
     bool includeInactive = true,
     DatabaseExecutor? executor,
   }) async {
-    final needle = normalizeArabic(query.trim());
-    final all = await findAll(includeInactive: includeInactive, executor: executor);
+    final needle = normalizeSearchText(query.trim());
+    final all = await findAll(
+      includeInactive: includeInactive,
+      executor: executor,
+    );
     if (needle.isEmpty) return all;
+    final terms = needle.split(RegExp(r'\s+')).where((term) => term.isNotEmpty);
     return all.where((subject) {
-      final haystack = normalizeArabic(
+      final haystack = normalizeSearchText(
         '${subject.subjectCode} ${subject.subjectName}',
       );
-      return haystack.contains(needle);
+      return terms.every(haystack.contains);
     }).toList();
   }
 
@@ -78,7 +85,11 @@ class SubjectDao {
     );
   }
 
-  Future<void> setActive(int id, bool active, {DatabaseExecutor? executor}) async {
+  Future<void> setActive(
+    int id,
+    bool active, {
+    DatabaseExecutor? executor,
+  }) async {
     final db = await _db(executor);
     await db.update(
       'subjects',
@@ -93,14 +104,19 @@ class SubjectDao {
     await db.delete('subjects', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<bool> hasSectionUsage(int subjectId, {DatabaseExecutor? executor}) async {
+  Future<bool> hasSectionUsage(
+    int subjectId, {
+    DatabaseExecutor? executor,
+  }) async {
     final db = await _db(executor);
-    final count = Sqflite.firstIntValue(
-      await db.rawQuery(
-        'SELECT COUNT(*) FROM sections WHERE subject_id = ?',
-        [subjectId],
-      ),
-    ) ?? 0;
+    final count =
+        Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM sections WHERE subject_id = ?',
+            [subjectId],
+          ),
+        ) ??
+        0;
     return count > 0;
   }
 }
