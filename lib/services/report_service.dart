@@ -71,7 +71,7 @@ class ReportService {
     final id = _session.instructorId;
     if (id == null) {
       throw const PermissionException(
-        'Instructor account is not linked to an instructor record.',
+        'لا يوجد ارتباط مدرس بالحساب',
       );
     }
     return id;
@@ -86,7 +86,7 @@ class ReportService {
       filter.lectureId,
     ]) {
       if (id != null && id <= 0) {
-        throw const ValidationException('Report filter IDs must be positive.');
+        throw const ValidationException('معرّف التصفية غير صالح');
       }
     }
     if (filter.status != null &&
@@ -96,17 +96,17 @@ class ReportService {
           'late',
           'excused',
         }.contains(filter.status)) {
-      throw const ValidationException('Unsupported attendance status.');
+      throw const ValidationException('حالة الحضور غير صالحة');
     }
     for (final date in [filter.fromDate, filter.toDate]) {
       if (date != null && !_validDate(date)) {
-        throw const ValidationException('Report dates must use yyyy-MM-dd.');
+        throw const ValidationException('تاريخ التصفية غير صالح');
       }
     }
     if (filter.fromDate != null &&
         filter.toDate != null &&
         filter.fromDate!.compareTo(filter.toDate!) > 0) {
-      throw const ValidationException('Start date must not be after end date.');
+      throw const ValidationException('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');
     }
   }
 

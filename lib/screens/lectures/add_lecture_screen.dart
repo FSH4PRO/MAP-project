@@ -49,7 +49,7 @@ class _AddLectureScreenState extends State<AddLectureScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       context.read<LectureProvider>().clearError();
-      await context.read<SectionProvider>().load();
+      await context.read<SectionProvider>().loadForLectureForm();
       if (!mounted) return;
       final sections = context.read<SectionProvider>().sections;
       if (_sectionId == null && sections.isNotEmpty) {
@@ -183,7 +183,8 @@ class _AddLectureScreenState extends State<AddLectureScreen> {
                   if (sections.isEmpty && !sectionProvider.loading) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'يجب إنشاء شعبة دراسية قبل إضافة محاضرة.',
+                      sectionProvider.error ??
+                          'لا توجد شعب متاحة لإضافة محاضرة.',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),

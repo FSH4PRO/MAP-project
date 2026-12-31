@@ -40,7 +40,17 @@ class SessionContext {
     }
   }
 
-  /// Admin always passes; an instructor passes only for his own section.
+  /// Who may manage the lectures of a section: admin and registrar for any
+  /// section, an instructor only for his own.
+  void requireLectureScope(int sectionInstructorId) {
+    require(Permission.manageLectures);
+    if (role == UserRole.instructor && _instructorId != sectionInstructorId) {
+      throw const PermissionException('هذه الشعبة ليست من شعبك');
+    }
+  }
+
+  /// Attendance scope. Admin always passes; an instructor only for his own
+  /// section.
   /// [sectionInstructorId] is sections.instructor_id of the target section.
   void requireOwnSection(int sectionInstructorId) {
     if (!isLoggedIn) {

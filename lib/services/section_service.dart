@@ -6,6 +6,7 @@ import '../database/instructor_dao.dart';
 import '../database/section_dao.dart';
 import '../database/subject_dao.dart';
 import '../errors/app_exception.dart';
+import '../models/enums.dart';
 import '../models/section.dart';
 import '../utils/validators.dart' as validators;
 import '../utils/arabic_text.dart';
@@ -36,6 +37,21 @@ class SectionService {
     _session.require(Permission.manageSections);
     try {
       return await _sections.findAll(query: query);
+    } catch (e) {
+      throw DbErrors.translate(e);
+    }
+  }
+
+  /// Sections the user may schedule lectures in (needs manageLectures, not
+  /// manageSections, so instructors can use the lecture form).
+  Future<List<Section>> listForLectureForm() async {
+    _session.require(Permission.manageLectures);
+    try {
+      final all = await _sections.findAll();
+      if (_session.role != UserRole.instructor) return all;
+      return all
+          .where((s) => s.instructorId == _session.instructorId)
+          .toList();
     } catch (e) {
       throw DbErrors.translate(e);
     }

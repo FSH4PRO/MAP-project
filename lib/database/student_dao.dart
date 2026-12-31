@@ -13,13 +13,20 @@ class StudentDao {
 
   Future<List<Student>> findAll({
     bool includeInactive = true,
+    int? instructorId,
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
-    final where = includeInactive ? null : 'is_active = 1';
+    final clauses = <String>[
+      if (!includeInactive) 'is_active = 1',
+      if (instructorId != null)
+        'id IN (SELECT e.student_id FROM enrollments e '
+            'JOIN sections s ON s.id = e.section_id WHERE s.instructor_id = ?)',
+    ];
     final rows = await db.query(
       'students',
-      where: where,
+      where: clauses.isEmpty ? null : clauses.join(' AND '),
+      whereArgs: instructorId == null ? null : [instructorId],
       orderBy: 'created_at DESC, id DESC',
     );
     return rows.map(Student.fromMap).toList();
@@ -28,11 +35,13 @@ class StudentDao {
   Future<List<Student>> search(
     String query, {
     bool includeInactive = true,
+    int? instructorId,
     DatabaseExecutor? executor,
   }) async {
     final needle = normalizeSearchText(query.trim());
     final all = await findAll(
       includeInactive: includeInactive,
+      instructorId: instructorId,
       executor: executor,
     );
     if (needle.isEmpty) return all;
@@ -148,6 +157,7 @@ class StudentDao {
 
   Future<List<StudentEnrollment>> findEnrollments(
     int studentId, {
+    int? instructorId,
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
@@ -158,10 +168,10 @@ class StudentDao {
       FROM enrollments e
       JOIN sections sec ON sec.id = e.section_id
       JOIN subjects sub ON sub.id = sec.subject_id
-      WHERE e.student_id = ?
+      WHERE e.student_id = ? ${instructorId == null ? '' : 'AND sec.instructor_id = ?'}
       ORDER BY sec.academic_year DESC, sec.semester, sub.subject_name
       ''',
-      [studentId],
+      [studentId, ?instructorId],
     );
     return rows.map(StudentEnrollment.fromMap).toList();
   }

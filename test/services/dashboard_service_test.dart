@@ -263,8 +263,8 @@ void main() {
     final snapshot = await serviceFor(UserRole.supervisor).loadDashboard();
     expect(snapshot.totalStudents, 2);
     expect(snapshot.totalInstructors, 2);
-    expect(snapshot.totalSubjects, isNull);
-    expect(snapshot.totalSections, isNull);
+    expect(snapshot.totalSubjects, 2);
+    expect(snapshot.totalSections, 2);
     expect(snapshot.totalEnrollments, isNull);
     expect(snapshot.attendance, isNotNull);
   });

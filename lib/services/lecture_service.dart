@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
+
 import '../config/permissions.dart';
 import '../database/database_helper.dart';
 import '../database/lecture_dao.dart';
@@ -113,6 +115,9 @@ class LectureService {
         throw const NotFoundException('شعبة المحاضرة غير موجودة');
       }
       _session.requireOwnSection(section.instructorId);
+      if (_startsInFuture(lecture)) {
+        throw const ValidationException('لا يمكن تسجيل الحضور قبل بدء المحاضرة');
+      }
       return lecture;
     } catch (e) {
       throw DbErrors.translate(e);
@@ -156,6 +161,7 @@ class LectureService {
       endTime: endTime.trim(),
       topic: validators.blankToNull(topic),
     );
+    _validateTopic(lecture.topic);
 
     try {
       return await _db.runInTransaction<Lecture>((txn) async {
@@ -163,8 +169,8 @@ class LectureService {
         if (section == null) {
           throw const NotFoundException('الشعبة المحددة غير موجودة');
         }
-        _session.requireOwnSection(section.instructorId);
-        // Overlaps are warned by the UI but do not block creation.
+        _session.requireLectureScope(section.instructorId);
+        await _ensureNoConflict(lecture, section.instructorId, txn);
         final id = await _lectures.insert(lecture, executor: txn);
         return (await _lectures.findById(id, executor: txn))!;
       });
@@ -212,6 +218,12 @@ class LectureService {
       status: current.status,
       createdAt: current.createdAt,
     );
+    _validateTopic(updated.topic);
+    final timeChanged =
+        current.sectionId != updated.sectionId ||
+        current.lectureDate != updated.lectureDate ||
+        current.startTime != updated.startTime ||
+        current.endTime != updated.endTime;
 
     try {
       return await _db.runInTransaction<Lecture>((txn) async {
@@ -219,7 +231,26 @@ class LectureService {
         if (section == null) {
           throw const NotFoundException('الشعبة المحددة غير موجودة');
         }
-        _session.requireOwnSection(section.instructorId);
+        // The caller must own the section the lecture is in now AND the one it
+        // moves to, otherwise a lecture could be taken from a colleague.
+        final oldSection = await _sections.findById(
+          current.sectionId,
+          executor: txn,
+        );
+        if (oldSection == null) {
+          throw const NotFoundException('شعبة المحاضرة غير موجودة');
+        }
+        _session.requireLectureScope(oldSection.instructorId);
+        _session.requireLectureScope(section.instructorId);
+        if (timeChanged) {
+          if (_startsInFuture(updated) &&
+              await _lectures.hasAttendance(id, executor: txn)) {
+            throw const ValidationException(
+              'لا يمكن نقل محاضرة سُجّل حضورها إلى موعد قادم',
+            );
+          }
+          await _ensureNoConflict(updated, section.instructorId, txn);
+        }
         await _lectures.update(updated, executor: txn);
         return (await _lectures.findById(id, executor: txn)) ?? updated;
       });
@@ -243,7 +274,7 @@ class LectureService {
       if (section == null) {
         throw const NotFoundException('شعبة المحاضرة غير موجودة');
       }
-      _session.requireOwnSection(section.instructorId);
+      _session.requireLectureScope(section.instructorId);
       await _lectures.setStatus(lectureId, Lecture.cancelledStatus);
     } catch (e) {
       throw DbErrors.translate(e);
@@ -261,18 +292,63 @@ class LectureService {
     if (!current.isCancelled) return;
 
     try {
-      final section = await _sections.findById(current.sectionId);
-      if (section == null) {
-        throw const NotFoundException('شعبة المحاضرة غير موجودة');
-      }
-      _session.requireOwnSection(section.instructorId);
-      final status = await _lectures.hasAttendance(lectureId)
-          ? Lecture.completedStatus
-          : Lecture.scheduledStatus;
-      await _lectures.setStatus(lectureId, status);
+      await _db.runInTransaction<void>((txn) async {
+        final section = await _sections.findById(
+          current.sectionId,
+          executor: txn,
+        );
+        if (section == null) {
+          throw const NotFoundException('شعبة المحاضرة غير موجودة');
+        }
+        _session.requireLectureScope(section.instructorId);
+        // The slot may have been reused while the lecture was cancelled.
+        await _ensureNoConflict(current, section.instructorId, txn);
+        final status = await _lectures.hasAttendance(lectureId, executor: txn)
+            ? Lecture.completedStatus
+            : Lecture.scheduledStatus;
+        await _lectures.setStatus(lectureId, status, executor: txn);
+      });
     } catch (e) {
       throw DbErrors.translate(e);
     }
+  }
+
+  /// Rejects a slot that overlaps another lecture of the same section or of
+  /// the same instructor. Back-to-back lectures are allowed.
+  Future<void> _ensureNoConflict(
+    Lecture lecture,
+    int instructorId,
+    DatabaseExecutor txn,
+  ) async {
+    if (await _lectures.hasTimeConflict(
+      sectionId: lecture.sectionId,
+      lectureDate: lecture.lectureDate,
+      startTime: lecture.startTime,
+      endTime: lecture.endTime,
+      excludeLectureId: lecture.id,
+      executor: txn,
+    )) {
+      throw const ConflictException('توجد محاضرة أخرى للشعبة في هذا الوقت');
+    }
+    if (await _lectures.hasInstructorTimeConflict(
+      instructorId: instructorId,
+      lectureDate: lecture.lectureDate,
+      startTime: lecture.startTime,
+      endTime: lecture.endTime,
+      excludeLectureId: lecture.id,
+      executor: txn,
+    )) {
+      throw const ConflictException('المدرّس لديه محاضرة أخرى في هذا الوقت');
+    }
+  }
+
+  bool _startsInFuture(Lecture lecture) => DateTime.parse(
+    '${lecture.lectureDate} ${lecture.startTime}',
+  ).isAfter(DateTime.now());
+
+  void _validateTopic(String? topic) {
+    final error = validators.maxLength(topic, 500, 'موضوع المحاضرة');
+    if (error != null) throw ValidationException(error);
   }
 
   /// The logged-in instructor's id, or null for every other role.

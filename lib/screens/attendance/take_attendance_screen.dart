@@ -63,7 +63,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
         !provider.rosterLoaded ||
         provider.loading ||
         provider.busy ||
-        provider.error != null ||
         provider.roster.isEmpty) {
       return;
     }
@@ -123,8 +122,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
           (student) => student.id != null && _statuses.containsKey(student.id),
         ) &&
         !provider.loading &&
-        !provider.busy &&
-        provider.error == null;
+        !provider.busy; // a failed save can be retried
     final present = _count('present', roster);
     final late = _count('late', roster);
     final absent = _count('absent', roster);
@@ -242,7 +240,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
                     final student = roster[index];
                     return _StudentAttendanceTile(
                       student: student,
-                      status: _statuses[student.id] ?? 'absent',
+                      status: _statuses[student.id],
                       enabled: !provider.busy,
                       onChanged: (value) => setState(() {
                         _statuses[student.id!] = value;
@@ -284,7 +282,7 @@ class _StudentAttendanceTile extends StatelessWidget {
     required this.onChanged,
   });
   final Student student;
-  final String status;
+  final String? status; // null = not marked yet
   final bool enabled;
   final ValueChanged<String> onChanged;
 

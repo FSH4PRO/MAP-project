@@ -42,6 +42,10 @@ class DashboardService {
           ? await _dashboard.findAttendanceTrends(instructorId: instructorId)
           : const <AttendanceTrendPoint>[];
 
+      // Institution-wide totals: everyone who follows statistics, not only
+      // the roles that can edit them.
+      final seesTotals = _session.role != UserRole.instructor;
+
       return DashboardSnapshot(
         totalStudents: _session.can(Permission.viewStudents)
             ? counts['students']
@@ -49,12 +53,8 @@ class DashboardService {
         totalInstructors: _session.can(Permission.viewInstructors)
             ? counts['instructors']
             : null,
-        totalSubjects: _session.can(Permission.manageSubjects)
-            ? counts['subjects']
-            : null,
-        totalSections: _session.can(Permission.manageSections)
-            ? counts['sections']
-            : null,
+        totalSubjects: seesTotals ? counts['subjects'] : null,
+        totalSections: seesTotals ? counts['sections'] : null,
         totalLectures: _session.can(Permission.viewLectures)
             ? counts['lectures']
             : null,

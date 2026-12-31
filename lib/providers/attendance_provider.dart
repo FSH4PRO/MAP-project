@@ -41,6 +41,24 @@ class AttendanceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _rosterLoadGeneration++;
+    _loadGeneration++;
+    _statisticsGeneration++;
+    _attendance = const [];
+    _roster = const [];
+    _rosterLectureId = null;
+    _rosterLoaded = false;
+    _statistics = null;
+    _activeQuery = null;
+    _activeQueryId = null;
+    _activeFilter = null;
+    _loading = false;
+    _error = null;
+  }
+
   Future<void> loadByLecture(int lectureId) async {
     _activeFilter = null;
     _activeQuery = _AttendanceQuery.lecture;

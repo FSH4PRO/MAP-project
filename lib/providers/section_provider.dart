@@ -25,12 +25,34 @@ class SectionProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _sections = const [];
+    _error = null;
+  }
+
   Future<void> load({String? query}) async {
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       _sections = await _service.listSections(query: query);
+    } catch (e) {
+      _error = userMessage(e);
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadForLectureForm() async {
+    _sections = const [];
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _sections = await _service.listForLectureForm();
     } catch (e) {
       _error = userMessage(e);
     } finally {

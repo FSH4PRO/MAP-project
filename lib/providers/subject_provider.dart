@@ -43,6 +43,18 @@ class SubjectProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _loadRequestId++;
+    _subjects = const [];
+    _currentQuery = '';
+    _loading = false;
+    _error = null;
+    _warning = null;
+    _fieldErrors = const {};
+  }
+
   Future<void> load({bool includeInactive = false, String? query}) async {
     _includeInactive = includeInactive;
     _currentQuery = query ?? '';

@@ -55,6 +55,18 @@ class LectureProvider extends ChangeNotifier {
 
   /// Loads the schedule. A passed [query] / [filter] replaces the stored one;
   /// the stored values are reused after create / update / cancel.
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _loadGeneration++;
+    _lectures = const [];
+    _options = const LectureFilterOptions();
+    _query = '';
+    _filter = const LectureFilter();
+    _loading = false;
+    _error = null;
+  }
+
   Future<void> load({String? query, LectureFilter? filter}) async {
     final generation = ++_loadGeneration;
     if (query != null) _query = query.trim();

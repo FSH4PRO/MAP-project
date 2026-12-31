@@ -10,11 +10,15 @@ class LectureSectionInfo {
     required this.sectionId,
     required this.instructorId,
     required this.lectureStatus,
+    required this.startsAt,
   });
 
   final int sectionId;
   final int instructorId;
   final String lectureStatus;
+
+  /// `yyyy-MM-dd HH:mm`, local time.
+  final String startsAt;
 }
 
 class AttendanceWithSectionInstructor {
@@ -41,7 +45,8 @@ class AttendanceDao {
     final db = await _db(executor);
     final rows = await db.rawQuery(
       '''
-      SELECT l.section_id, s.instructor_id, l.status AS lecture_status
+      SELECT l.section_id, s.instructor_id, l.status AS lecture_status,
+             l.lecture_date || ' ' || l.start_time AS starts_at
       FROM lectures l
       JOIN sections s ON s.id = l.section_id
       WHERE l.id = ?
@@ -55,6 +60,7 @@ class AttendanceDao {
       sectionId: rows.first['section_id'] as int,
       instructorId: rows.first['instructor_id'] as int,
       lectureStatus: rows.first['lecture_status'] as String,
+      startsAt: rows.first['starts_at'] as String,
     );
   }
 

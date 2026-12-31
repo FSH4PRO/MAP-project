@@ -146,6 +146,7 @@ class AttendanceService {
             await _attendance.update(
               record.copyWith(
                 id: old.id,
+                notes: record.notes ?? old.notes, // the roster sends none
                 recordedBy: _session.user?.id,
                 recordedAt: DateTime.now().toIso8601String(),
               ),
@@ -384,6 +385,9 @@ class AttendanceService {
   void _ensureLectureOpen(LectureSectionInfo lectureSection) {
     if (lectureSection.lectureStatus == 'cancelled') {
       throw const ValidationException('لا يمكن تسجيل الحضور لمحاضرة ملغاة');
+    }
+    if (DateTime.parse(lectureSection.startsAt).isAfter(DateTime.now())) {
+      throw const ValidationException('لا يمكن تسجيل الحضور قبل بدء المحاضرة');
     }
   }
 

@@ -61,6 +61,28 @@ class StudentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _loadRequestId++; // drop late responses
+    _detailsRequestId++;
+    _students = const [];
+    _enrollments = const [];
+    _attendance = const [];
+    _currentDetailsStudentId = null;
+    _currentQuery = '';
+    _loading = false;
+    _detailsLoading = false;
+    _enrollmentsLoading = false;
+    _attendanceLoading = false;
+    _error = null;
+    _detailsError = null;
+    _enrollmentsError = null;
+    _attendanceError = null;
+    _warning = null;
+    _fieldErrors = const {};
+  }
+
   Future<void> load({bool includeInactive = false, String? query}) async {
     _includeInactive = includeInactive;
     _currentQuery = query ?? '';

@@ -24,10 +24,12 @@ class StudentService {
     String? query,
   }) async {
     _session.require(Permission.viewStudents);
+    final instructorId = _ownInstructorId();
     try {
       return await _students.search(
         query ?? '',
         includeInactive: includeInactive,
+        instructorId: instructorId,
       );
     } catch (e) {
       throw DbErrors.translate(e);
@@ -36,8 +38,12 @@ class StudentService {
 
   Future<List<StudentEnrollment>> listStudentEnrollments(int studentId) async {
     _session.require(Permission.viewStudents);
+    final instructorId = _ownInstructorId();
     try {
-      return await _students.findEnrollments(studentId);
+      return await _students.findEnrollments(
+        studentId,
+        instructorId: instructorId,
+      );
     } catch (e) {
       throw DbErrors.translate(e);
     }
@@ -45,12 +51,7 @@ class StudentService {
 
   Future<List<StudentAttendance>> listStudentAttendance(int studentId) async {
     _session.require(Permission.viewStudents);
-    final instructorId = _session.role == UserRole.instructor
-        ? _session.instructorId
-        : null;
-    if (_session.role == UserRole.instructor && instructorId == null) {
-      throw const PermissionException('لا يوجد ارتباط مدرس بالحساب');
-    }
+    final instructorId = _ownInstructorId();
     try {
       return await _students.findAttendance(
         studentId,
@@ -59,6 +60,16 @@ class StudentService {
     } catch (e) {
       throw DbErrors.translate(e);
     }
+  }
+
+  /// The instructor's id (to scope queries), or null for other roles.
+  int? _ownInstructorId() {
+    if (_session.role != UserRole.instructor) return null;
+    final id = _session.instructorId;
+    if (id == null) {
+      throw const PermissionException('لا يوجد ارتباط مدرس بالحساب');
+    }
+    return id;
   }
 
   Future<Student> createStudent({

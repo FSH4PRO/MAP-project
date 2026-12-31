@@ -27,6 +27,14 @@ class EnrollmentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _items = const [];
+    _sectionId = null;
+    _error = null;
+  }
+
   Future<void> loadForSection(int sectionId) async {
     _sectionId = sectionId;
     _items = const [];

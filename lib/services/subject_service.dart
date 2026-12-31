@@ -60,7 +60,7 @@ class SubjectService {
       field = error == null ? null : 'subjectName';
     }
     if (error == null) {
-      error = validators.positiveInt(creditHours, 'ساعات المادة');
+      error = validators.creditHours(creditHours);
       field = error == null ? null : 'creditHours';
     }
     if (error == null && department != null) {
@@ -125,7 +125,7 @@ class SubjectService {
       field = error == null ? null : 'subjectName';
     }
     if (error == null) {
-      error = validators.positiveInt(creditHours, 'ساعات المادة');
+      error = validators.creditHours(creditHours);
       field = error == null ? null : 'creditHours';
     }
     if (error == null && department != null) {

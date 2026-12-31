@@ -19,7 +19,7 @@ class UserRules {
   }
 
   static String? password(String? v) {
-    if (v == null || v.isEmpty) return 'كلمة المرور مطلوبة';
+    if (v == null || v.trim().isEmpty) return 'كلمة المرور مطلوبة';
     if (v.length < minPasswordLength) {
       return 'كلمة المرور $minPasswordLength أحرف على الأقل';
     }

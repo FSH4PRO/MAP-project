@@ -45,8 +45,21 @@ class DashboardDao {
         (SELECT COUNT(*) FROM sections) AS sections
       ''');
     final values = rows.single;
+    var students = values['students'] as int? ?? 0;
+    if (instructorId != null) {
+      final own = await db.rawQuery(
+        '''
+        SELECT COUNT(DISTINCT e.student_id) AS total
+        FROM enrollments e
+        JOIN sections sec ON sec.id = e.section_id
+        WHERE sec.instructor_id = ?
+        ''',
+        [instructorId],
+      );
+      students = own.single['total'] as int? ?? 0;
+    }
     return {
-      'students': values['students'] as int? ?? 0,
+      'students': students,
       'instructors': values['instructors'] as int? ?? 0,
       'subjects': values['subjects'] as int? ?? 0,
       'sections': values['sections'] as int? ?? 0,
