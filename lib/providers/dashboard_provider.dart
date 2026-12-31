@@ -17,6 +17,15 @@ class DashboardProvider extends ChangeNotifier {
   bool get loading => _loading;
   String? get error => _error;
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _request++;
+    _snapshot = null;
+    _loading = false;
+    _error = null;
+  }
+
   Future<void> refresh() async {
     final request = ++_request;
     _loading = true;

@@ -37,11 +37,11 @@ void main() {
   tearDown(() async => (await db.database).close());
 
   Future<void> firstAdmin() => auth.createFirstAdmin(
-        fullName: 'Admin',
-        username: 'admin',
-        password: 'secret1',
-        confirmPassword: 'secret1',
-      );
+    fullName: 'Admin',
+    username: 'admin',
+    password: 'secret1',
+    confirmPassword: 'secret1',
+  );
 
   test('first run is needed only while users is empty', () async {
     expect(await auth.needsFirstRun(), isTrue);
@@ -52,20 +52,32 @@ void main() {
 
   test('first-run validation', () {
     expect(
-        () => auth.createFirstAdmin(
-            fullName: 'A', username: 'ab', password: 'secret1',
-            confirmPassword: 'secret1'),
-        throwsA(isA<ValidationException>()));
+      () => auth.createFirstAdmin(
+        fullName: 'A',
+        username: 'ab',
+        password: 'secret1',
+        confirmPassword: 'secret1',
+      ),
+      throwsA(isA<ValidationException>()),
+    );
     expect(
-        () => auth.createFirstAdmin(
-            fullName: 'A', username: 'admin', password: '123',
-            confirmPassword: '123'),
-        throwsA(isA<ValidationException>()));
+      () => auth.createFirstAdmin(
+        fullName: 'A',
+        username: 'admin',
+        password: '123',
+        confirmPassword: '123',
+      ),
+      throwsA(isA<ValidationException>()),
+    );
     expect(
-        () => auth.createFirstAdmin(
-            fullName: 'A', username: 'admin', password: 'secret1',
-            confirmPassword: 'secret2'),
-        throwsA(isA<ValidationException>()));
+      () => auth.createFirstAdmin(
+        fullName: 'A',
+        username: 'admin',
+        password: 'secret1',
+        confirmPassword: 'secret2',
+      ),
+      throwsA(isA<ValidationException>()),
+    );
   });
 
   test('login ok is case-insensitive and fills the session', () async {
@@ -98,24 +110,30 @@ void main() {
   });
 
   test('inactive user cannot log in', () async {
-    await users.insert(User(
-      username: 'old',
-      passwordHash: hasher.hash('secret1'),
-      fullName: 'Old',
-      role: UserRole.registrar,
-      isActive: false,
-    ));
-    expect(() => auth.login('old', 'secret1'),
-        throwsA(isA<ValidationException>()));
+    await users.insert(
+      User(
+        username: 'old',
+        passwordHash: hasher.hash('secret1'),
+        fullName: 'Old',
+        role: UserRole.registrar,
+        isActive: false,
+      ),
+    );
+    expect(
+      () => auth.login('old', 'secret1'),
+      throwsA(isA<ValidationException>()),
+    );
   });
 
   test('instructor login loads instructorId', () async {
-    final uid = await users.insert(User(
-      username: 'inst',
-      passwordHash: hasher.hash('secret1'),
-      fullName: 'Inst',
-      role: UserRole.instructor,
-    ));
+    final uid = await users.insert(
+      User(
+        username: 'inst',
+        passwordHash: hasher.hash('secret1'),
+        fullName: 'Inst',
+        role: UserRole.instructor,
+      ),
+    );
     final raw = await db.database;
     final iid = await raw.insert('instructors', {'user_id': uid});
     await auth.login('inst', 'secret1');
@@ -123,14 +141,18 @@ void main() {
   });
 
   test('instructor user without instructors row is refused', () async {
-    await users.insert(User(
-      username: 'inst',
-      passwordHash: hasher.hash('secret1'),
-      fullName: 'Inst',
-      role: UserRole.instructor,
-    ));
-    expect(() => auth.login('inst', 'secret1'),
-        throwsA(isA<ConflictException>()));
+    await users.insert(
+      User(
+        username: 'inst',
+        passwordHash: hasher.hash('secret1'),
+        fullName: 'Inst',
+        role: UserRole.instructor,
+      ),
+    );
+    expect(
+      () => auth.login('inst', 'secret1'),
+      throwsA(isA<ConflictException>()),
+    );
     expect(session.isLoggedIn, isFalse);
   });
 
@@ -138,26 +160,36 @@ void main() {
     await firstAdmin();
     await auth.login('admin', 'secret1');
     expect(
-        () => auth.changePassword(
-            currentPassword: 'bad', newPassword: 'newpass1',
-            confirmPassword: 'newpass1'),
-        throwsA(isA<ValidationException>()));
+      () => auth.changePassword(
+        currentPassword: 'bad',
+        newPassword: 'newpass1',
+        confirmPassword: 'newpass1',
+      ),
+      throwsA(isA<ValidationException>()),
+    );
     await auth.changePassword(
-        currentPassword: 'secret1', newPassword: 'newpass1',
-        confirmPassword: 'newpass1');
+      currentPassword: 'secret1',
+      newPassword: 'newpass1',
+      confirmPassword: 'newpass1',
+    );
     auth.logout();
-    expect(() => auth.login('admin', 'secret1'),
-        throwsA(isA<ValidationException>()));
+    expect(
+      () => auth.login('admin', 'secret1'),
+      throwsA(isA<ValidationException>()),
+    );
     await auth.login('admin', 'newpass1');
     expect(session.isLoggedIn, isTrue);
   });
 
   test('change password requires a session', () {
     expect(
-        () => auth.changePassword(
-            currentPassword: 'a', newPassword: 'newpass1',
-            confirmPassword: 'newpass1'),
-        throwsA(isA<PermissionException>()));
+      () => auth.changePassword(
+        currentPassword: 'a',
+        newPassword: 'newpass1',
+        confirmPassword: 'newpass1',
+      ),
+      throwsA(isA<PermissionException>()),
+    );
   });
 
   test('logout clears the session', () async {

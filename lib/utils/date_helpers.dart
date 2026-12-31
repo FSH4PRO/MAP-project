@@ -1,4 +1,3 @@
-
 import 'package:intl/intl.dart';
 
 /// Formats persisted ISO dates for Arabic UI without changing database values.
@@ -71,8 +70,7 @@ class DateHelpers {
     return parsed;
   }
 
-  static String weekdayName(DateTime date) =>
-      _weekdayNames[date.weekday - 1];
+  static String weekdayName(DateTime date) => _weekdayNames[date.weekday - 1];
 
   static ({String from, String to}) weekRange([DateTime? reference]) {
     final base = reference ?? DateTime.now();

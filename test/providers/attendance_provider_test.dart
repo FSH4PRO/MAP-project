@@ -228,8 +228,15 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(AppStrings.attendanceSaved), findsNothing);
-      expect(_saveButton(tester).onPressed, isNull);
       expect(provider.error, 'Attendance save rejected');
+
+      // A failed save stays retryable, and the retry clears the error.
+      expect(_saveButton(tester).onPressed, isNotNull);
+      service.saveError = null;
+      await tester.tap(find.byKey(const ValueKey('take-attendance-save')));
+      await tester.pumpAndSettle();
+      expect(service.savedRecords, hasLength(1));
+      expect(provider.error, isNull);
     });
 
     testWidgets('empty roster cannot be submitted', (tester) async {

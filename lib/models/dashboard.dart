@@ -23,16 +23,15 @@ class AttendanceSummary {
   factory AttendanceSummary.fromReport(
     AttendanceReport report, {
     int? totalRecords,
-  }) =>
-      AttendanceSummary(
-        totalRecords: totalRecords ?? report.totalRecords,
-        present: report.present,
-        absent: report.absent,
-        late: report.late,
-        excused: report.excused,
-        expectedSessions: report.totalExpectedSessions,
-        attendancePercentage: report.attendancePercentage,
-      );
+  }) => AttendanceSummary(
+    totalRecords: totalRecords ?? report.totalRecords,
+    present: report.present,
+    absent: report.absent,
+    late: report.late,
+    excused: report.excused,
+    expectedSessions: report.totalExpectedSessions,
+    attendancePercentage: report.attendancePercentage,
+  );
 }
 
 class RecentAttendanceActivity {

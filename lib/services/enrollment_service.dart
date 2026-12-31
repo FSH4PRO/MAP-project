@@ -1,3 +1,5 @@
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
+
 import '../config/permissions.dart';
 import '../database/database_helper.dart';
 import '../database/enrollment_dao.dart';
@@ -5,6 +7,7 @@ import '../database/section_dao.dart';
 import '../database/student_dao.dart';
 import '../errors/app_exception.dart';
 import '../models/enrollment.dart';
+import '../models/enums.dart';
 import 'session_context.dart';
 
 /// FR16-FR17: enroll students in a section and show its registered students.
@@ -43,6 +46,13 @@ class EnrollmentService {
   }) async {
     _session.require(Permission.viewAttendance);
     try {
+      if (_session.role == UserRole.instructor) {
+        final section = await _sections.findById(sectionId);
+        if (section == null) {
+          throw const NotFoundException('الشعبة غير موجودة');
+        }
+        _session.requireOwnSection(section.instructorId);
+      }
       return await _enrollments.findForSectionRoster(
         sectionId,
         includeWithdrawn: includeWithdrawn,
@@ -56,7 +66,12 @@ class EnrollmentService {
   Future<List<Enrollment>> forStudent(int studentId) async {
     _session.require(Permission.viewStudents);
     try {
-      return await _enrollments.findForStudent(studentId);
+      return await _enrollments.findForStudent(
+        studentId,
+        instructorId: _session.role == UserRole.instructor
+            ? _session.instructorId ?? -1
+            : null,
+      );
     } catch (e) {
       throw DbErrors.translate(e);
     }
@@ -85,6 +100,8 @@ class EnrollmentService {
         if (section == null) {
           throw const NotFoundException('الشعبة غير موجودة');
         }
+
+        await _ensureOneSectionPerSubject(studentId, sectionId, txn);
 
         final oldEnrollment = await _enrollments.findByStudentAndSection(
           studentId: studentId,
@@ -156,10 +173,31 @@ class EnrollmentService {
         if (section == null) {
           throw const NotFoundException('الشعبة غير موجودة');
         }
+        await _ensureOneSectionPerSubject(
+          current.studentId,
+          current.sectionId,
+          txn,
+        );
         await _enrollments.restore(enrollmentId, executor: txn);
       });
     } catch (e) {
       throw DbErrors.translate(e);
+    }
+  }
+
+  Future<void> _ensureOneSectionPerSubject(
+    int studentId,
+    int sectionId,
+    DatabaseExecutor txn,
+  ) async {
+    if (await _enrollments.hasSameSubjectEnrollment(
+      studentId: studentId,
+      sectionId: sectionId,
+      executor: txn,
+    )) {
+      throw const ConflictException(
+        'الطالب مسجّل في شعبة أخرى لهذه المادة في الفصل نفسه',
+      );
     }
   }
 }

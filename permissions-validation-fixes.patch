@@ -1,0 +1,1339 @@
+diff --git a/lib/database/attendance_dao.dart b/lib/database/attendance_dao.dart
+index 4b0cc10..f77c473 100644
+--- a/lib/database/attendance_dao.dart
++++ b/lib/database/attendance_dao.dart
+@@ -10,11 +10,15 @@ class LectureSectionInfo {
+     required this.sectionId,
+     required this.instructorId,
+     required this.lectureStatus,
++    required this.startsAt,
+   });
+ 
+   final int sectionId;
+   final int instructorId;
+   final String lectureStatus;
++
++  /// `yyyy-MM-dd HH:mm`, local time.
++  final String startsAt;
+ }
+ 
+ class AttendanceWithSectionInstructor {
+@@ -41,7 +45,8 @@ class AttendanceDao {
+     final db = await _db(executor);
+     final rows = await db.rawQuery(
+       '''
+-      SELECT l.section_id, s.instructor_id, l.status AS lecture_status
++      SELECT l.section_id, s.instructor_id, l.status AS lecture_status,
++             l.lecture_date || ' ' || l.start_time AS starts_at
+       FROM lectures l
+       JOIN sections s ON s.id = l.section_id
+       WHERE l.id = ?
+@@ -55,6 +60,7 @@ class AttendanceDao {
+       sectionId: rows.first['section_id'] as int,
+       instructorId: rows.first['instructor_id'] as int,
+       lectureStatus: rows.first['lecture_status'] as String,
++      startsAt: rows.first['starts_at'] as String,
+     );
+   }
+ 
+diff --git a/lib/database/dashboard_dao.dart b/lib/database/dashboard_dao.dart
+index c991b15..3d006ad 100644
+--- a/lib/database/dashboard_dao.dart
++++ b/lib/database/dashboard_dao.dart
+@@ -45,8 +45,21 @@ class DashboardDao {
+         (SELECT COUNT(*) FROM sections) AS sections
+       ''');
+     final values = rows.single;
++    var students = values['students'] as int? ?? 0;
++    if (instructorId != null) {
++      final own = await db.rawQuery(
++        '''
++        SELECT COUNT(DISTINCT e.student_id) AS total
++        FROM enrollments e
++        JOIN sections sec ON sec.id = e.section_id
++        WHERE sec.instructor_id = ?
++        ''',
++        [instructorId],
++      );
++      students = own.single['total'] as int? ?? 0;
++    }
+     return {
+-      'students': values['students'] as int? ?? 0,
++      'students': students,
+       'instructors': values['instructors'] as int? ?? 0,
+       'subjects': values['subjects'] as int? ?? 0,
+       'sections': values['sections'] as int? ?? 0,
+diff --git a/lib/database/enrollment_dao.dart b/lib/database/enrollment_dao.dart
+index 09364fc..90b0a5d 100644
+--- a/lib/database/enrollment_dao.dart
++++ b/lib/database/enrollment_dao.dart
+@@ -50,6 +50,7 @@ class EnrollmentDao {
+ 
+   Future<List<Enrollment>> findForStudent(
+     int studentId, {
++    int? instructorId,
+     DatabaseExecutor? executor,
+   }) async {
+     final db = await _db(executor);
+@@ -61,9 +62,10 @@ class EnrollmentDao {
+       FROM enrollments e
+       JOIN students st ON st.id = e.student_id
+       WHERE e.student_id = ?
++        ${instructorId == null ? '' : 'AND e.section_id IN (SELECT id FROM sections WHERE instructor_id = ?)'}
+       ORDER BY e.enrolled_at DESC, e.id DESC
+       ''',
+-      [studentId],
++      [studentId, ?instructorId],
+     );
+     return rows.map(Enrollment.fromMap).toList();
+   }
+@@ -89,6 +91,31 @@ class EnrollmentDao {
+     return rows.isEmpty ? null : Enrollment.fromMap(rows.first);
+   }
+ 
++  /// True when the student is already active in ANOTHER section of the same
++  /// subject in the same semester and year as [sectionId].
++  Future<bool> hasSameSubjectEnrollment({
++    required int studentId,
++    required int sectionId,
++    DatabaseExecutor? executor,
++  }) async {
++    final db = await _db(executor);
++    final rows = await db.rawQuery(
++      '''
++      SELECT 1
++      FROM sections target
++      JOIN sections other ON other.subject_id = target.subject_id
++        AND other.semester = target.semester
++        AND other.academic_year = target.academic_year
++        AND other.id <> target.id
++      JOIN enrollments e ON e.section_id = other.id
++      WHERE target.id = ? AND e.student_id = ? AND e.status = 'active'
++      LIMIT 1
++      ''',
++      [sectionId, studentId],
++    );
++    return rows.isNotEmpty;
++  }
++
+   Future<int> insert(
+     Enrollment enrollment, {
+     DatabaseExecutor? executor,
+diff --git a/lib/database/student_dao.dart b/lib/database/student_dao.dart
+index 04e6e34..d11686e 100644
+--- a/lib/database/student_dao.dart
++++ b/lib/database/student_dao.dart
+@@ -13,13 +13,20 @@ class StudentDao {
+ 
+   Future<List<Student>> findAll({
+     bool includeInactive = true,
++    int? instructorId,
+     DatabaseExecutor? executor,
+   }) async {
+     final db = await _db(executor);
+-    final where = includeInactive ? null : 'is_active = 1';
++    final clauses = <String>[
++      if (!includeInactive) 'is_active = 1',
++      if (instructorId != null)
++        'id IN (SELECT e.student_id FROM enrollments e '
++            'JOIN sections s ON s.id = e.section_id WHERE s.instructor_id = ?)',
++    ];
+     final rows = await db.query(
+       'students',
+-      where: where,
++      where: clauses.isEmpty ? null : clauses.join(' AND '),
++      whereArgs: instructorId == null ? null : [instructorId],
+       orderBy: 'created_at DESC, id DESC',
+     );
+     return rows.map(Student.fromMap).toList();
+@@ -28,11 +35,13 @@ class StudentDao {
+   Future<List<Student>> search(
+     String query, {
+     bool includeInactive = true,
++    int? instructorId,
+     DatabaseExecutor? executor,
+   }) async {
+     final needle = normalizeSearchText(query.trim());
+     final all = await findAll(
+       includeInactive: includeInactive,
++      instructorId: instructorId,
+       executor: executor,
+     );
+     if (needle.isEmpty) return all;
+@@ -148,6 +157,7 @@ class StudentDao {
+ 
+   Future<List<StudentEnrollment>> findEnrollments(
+     int studentId, {
++    int? instructorId,
+     DatabaseExecutor? executor,
+   }) async {
+     final db = await _db(executor);
+@@ -158,10 +168,10 @@ class StudentDao {
+       FROM enrollments e
+       JOIN sections sec ON sec.id = e.section_id
+       JOIN subjects sub ON sub.id = sec.subject_id
+-      WHERE e.student_id = ?
++      WHERE e.student_id = ? ${instructorId == null ? '' : 'AND sec.instructor_id = ?'}
+       ORDER BY sec.academic_year DESC, sec.semester, sub.subject_name
+       ''',
+-      [studentId],
++      [studentId, ?instructorId],
+     );
+     return rows.map(StudentEnrollment.fromMap).toList();
+   }
+diff --git a/lib/providers/attendance_provider.dart b/lib/providers/attendance_provider.dart
+index 4c5f759..3d3b3ac 100644
+--- a/lib/providers/attendance_provider.dart
++++ b/lib/providers/attendance_provider.dart
+@@ -41,6 +41,24 @@ class AttendanceProvider extends ChangeNotifier {
+     notifyListeners();
+   }
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _rosterLoadGeneration++;
++    _loadGeneration++;
++    _statisticsGeneration++;
++    _attendance = const [];
++    _roster = const [];
++    _rosterLectureId = null;
++    _rosterLoaded = false;
++    _statistics = null;
++    _activeQuery = null;
++    _activeQueryId = null;
++    _activeFilter = null;
++    _loading = false;
++    _error = null;
++  }
++
+   Future<void> loadByLecture(int lectureId) async {
+     _activeFilter = null;
+     _activeQuery = _AttendanceQuery.lecture;
+diff --git a/lib/providers/dashboard_provider.dart b/lib/providers/dashboard_provider.dart
+index be968ad..c75fdfc 100644
+--- a/lib/providers/dashboard_provider.dart
++++ b/lib/providers/dashboard_provider.dart
+@@ -17,6 +17,15 @@ class DashboardProvider extends ChangeNotifier {
+   bool get loading => _loading;
+   String? get error => _error;
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _request++;
++    _snapshot = null;
++    _loading = false;
++    _error = null;
++  }
++
+   Future<void> refresh() async {
+     final request = ++_request;
+     _loading = true;
+diff --git a/lib/providers/enrollment_provider.dart b/lib/providers/enrollment_provider.dart
+index 3dbce6e..031f894 100644
+--- a/lib/providers/enrollment_provider.dart
++++ b/lib/providers/enrollment_provider.dart
+@@ -27,6 +27,14 @@ class EnrollmentProvider extends ChangeNotifier {
+     notifyListeners();
+   }
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _items = const [];
++    _sectionId = null;
++    _error = null;
++  }
++
+   Future<void> loadForSection(int sectionId) async {
+     _sectionId = sectionId;
+     _items = const [];
+diff --git a/lib/providers/instructor_provider.dart b/lib/providers/instructor_provider.dart
+index 198b834..7502a0c 100644
+--- a/lib/providers/instructor_provider.dart
++++ b/lib/providers/instructor_provider.dart
+@@ -25,6 +25,13 @@ class InstructorProvider extends ChangeNotifier {
+     notifyListeners();
+   }
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _items = const [];
++    _error = null;
++  }
++
+   Future<void> load() async {
+     _loading = true;
+     _error = null;
+diff --git a/lib/providers/lecture_provider.dart b/lib/providers/lecture_provider.dart
+index 2648561..a1f2af0 100644
+--- a/lib/providers/lecture_provider.dart
++++ b/lib/providers/lecture_provider.dart
+@@ -55,6 +55,18 @@ class LectureProvider extends ChangeNotifier {
+ 
+   /// Loads the schedule. A passed [query] / [filter] replaces the stored one;
+   /// the stored values are reused after create / update / cancel.
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _loadGeneration++;
++    _lectures = const [];
++    _options = const LectureFilterOptions();
++    _query = '';
++    _filter = const LectureFilter();
++    _loading = false;
++    _error = null;
++  }
++
+   Future<void> load({String? query, LectureFilter? filter}) async {
+     final generation = ++_loadGeneration;
+     if (query != null) _query = query.trim();
+diff --git a/lib/providers/report_provider.dart b/lib/providers/report_provider.dart
+index 9ee4abb..ba0bfdc 100644
+--- a/lib/providers/report_provider.dart
++++ b/lib/providers/report_provider.dart
+@@ -19,6 +19,16 @@ class ReportProvider extends ChangeNotifier {
+   bool get loading => _loading;
+   String? get error => _error;
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _request++;
++    _report = null;
++    _options = null;
++    _loading = false;
++    _error = null;
++  }
++
+   Future<void> loadOptions() async {
+     _loading = true;
+     _error = null;
+diff --git a/lib/providers/section_provider.dart b/lib/providers/section_provider.dart
+index db6468d..1456ed7 100644
+--- a/lib/providers/section_provider.dart
++++ b/lib/providers/section_provider.dart
+@@ -25,6 +25,13 @@ class SectionProvider extends ChangeNotifier {
+     notifyListeners();
+   }
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _sections = const [];
++    _error = null;
++  }
++
+   Future<void> load({String? query}) async {
+     _loading = true;
+     _error = null;
+@@ -39,6 +46,21 @@ class SectionProvider extends ChangeNotifier {
+     }
+   }
+ 
++  Future<void> loadForLectureForm() async {
++    _sections = const [];
++    _loading = true;
++    _error = null;
++    notifyListeners();
++    try {
++      _sections = await _service.listForLectureForm();
++    } catch (e) {
++      _error = userMessage(e);
++    } finally {
++      _loading = false;
++      notifyListeners();
++    }
++  }
++
+   Future<bool> create({
+     required int subjectId,
+     required int instructorId,
+diff --git a/lib/providers/student_provider.dart b/lib/providers/student_provider.dart
+index 9112cee..0dafbbd 100644
+--- a/lib/providers/student_provider.dart
++++ b/lib/providers/student_provider.dart
+@@ -61,6 +61,28 @@ class StudentProvider extends ChangeNotifier {
+     notifyListeners();
+   }
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _loadRequestId++; // drop late responses
++    _detailsRequestId++;
++    _students = const [];
++    _enrollments = const [];
++    _attendance = const [];
++    _currentDetailsStudentId = null;
++    _currentQuery = '';
++    _loading = false;
++    _detailsLoading = false;
++    _enrollmentsLoading = false;
++    _attendanceLoading = false;
++    _error = null;
++    _detailsError = null;
++    _enrollmentsError = null;
++    _attendanceError = null;
++    _warning = null;
++    _fieldErrors = const {};
++  }
++
+   Future<void> load({bool includeInactive = false, String? query}) async {
+     _includeInactive = includeInactive;
+     _currentQuery = query ?? '';
+diff --git a/lib/providers/subject_provider.dart b/lib/providers/subject_provider.dart
+index 395d755..f650d98 100644
+--- a/lib/providers/subject_provider.dart
++++ b/lib/providers/subject_provider.dart
+@@ -43,6 +43,18 @@ class SubjectProvider extends ChangeNotifier {
+     notifyListeners();
+   }
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _loadRequestId++;
++    _subjects = const [];
++    _currentQuery = '';
++    _loading = false;
++    _error = null;
++    _warning = null;
++    _fieldErrors = const {};
++  }
++
+   Future<void> load({bool includeInactive = false, String? query}) async {
+     _includeInactive = includeInactive;
+     _currentQuery = query ?? '';
+diff --git a/lib/providers/user_provider.dart b/lib/providers/user_provider.dart
+index c435947..6107432 100644
+--- a/lib/providers/user_provider.dart
++++ b/lib/providers/user_provider.dart
+@@ -26,6 +26,13 @@ class UserProvider extends ChangeNotifier {
+     notifyListeners();
+   }
+ 
++  /// Forgets the previous user's data (called on logout). Silent on
++  /// purpose: the next screen reloads and notifies.
++  void reset() {
++    _users = const [];
++    _error = null;
++  }
++
+   Future<void> load() async {
+     _loading = true;
+     _error = null;
+diff --git a/lib/screens/attendance/take_attendance_screen.dart b/lib/screens/attendance/take_attendance_screen.dart
+index d9f80ab..0ad5096 100644
+--- a/lib/screens/attendance/take_attendance_screen.dart
++++ b/lib/screens/attendance/take_attendance_screen.dart
+@@ -63,7 +63,6 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
+         !provider.rosterLoaded ||
+         provider.loading ||
+         provider.busy ||
+-        provider.error != null ||
+         provider.roster.isEmpty) {
+       return;
+     }
+@@ -123,8 +122,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
+           (student) => student.id != null && _statuses.containsKey(student.id),
+         ) &&
+         !provider.loading &&
+-        !provider.busy &&
+-        provider.error == null;
++        !provider.busy; // a failed save can be retried
+     final present = _count('present', roster);
+     final late = _count('late', roster);
+     final absent = _count('absent', roster);
+@@ -242,7 +240,7 @@ class _TakeAttendanceScreenState extends State<TakeAttendanceScreen> {
+                     final student = roster[index];
+                     return _StudentAttendanceTile(
+                       student: student,
+-                      status: _statuses[student.id] ?? 'absent',
++                      status: _statuses[student.id],
+                       enabled: !provider.busy,
+                       onChanged: (value) => setState(() {
+                         _statuses[student.id!] = value;
+@@ -284,7 +282,7 @@ class _StudentAttendanceTile extends StatelessWidget {
+     required this.onChanged,
+   });
+   final Student student;
+-  final String status;
++  final String? status; // null = not marked yet
+   final bool enabled;
+   final ValueChanged<String> onChanged;
+ 
+diff --git a/lib/screens/lectures/add_lecture_screen.dart b/lib/screens/lectures/add_lecture_screen.dart
+index b6a792f..01e1042 100644
+--- a/lib/screens/lectures/add_lecture_screen.dart
++++ b/lib/screens/lectures/add_lecture_screen.dart
+@@ -49,7 +49,7 @@ class _AddLectureScreenState extends State<AddLectureScreen> {
+     WidgetsBinding.instance.addPostFrameCallback((_) async {
+       if (!mounted) return;
+       context.read<LectureProvider>().clearError();
+-      await context.read<SectionProvider>().load();
++      await context.read<SectionProvider>().loadForLectureForm();
+       if (!mounted) return;
+       final sections = context.read<SectionProvider>().sections;
+       if (_sectionId == null && sections.isNotEmpty) {
+@@ -183,7 +183,8 @@ class _AddLectureScreenState extends State<AddLectureScreen> {
+                   if (sections.isEmpty && !sectionProvider.loading) ...[
+                     const SizedBox(height: 8),
+                     Text(
+-                      'يجب إنشاء شعبة دراسية قبل إضافة محاضرة.',
++                      sectionProvider.error ??
++                          'لا توجد شعب متاحة لإضافة محاضرة.',
+                       style: TextStyle(
+                         color: Theme.of(context).colorScheme.error,
+                       ),
+diff --git a/lib/screens/sections/enrollments_screen.dart b/lib/screens/sections/enrollments_screen.dart
+index 21823c8..fe9cbff 100644
+--- a/lib/screens/sections/enrollments_screen.dart
++++ b/lib/screens/sections/enrollments_screen.dart
+@@ -87,7 +87,9 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
+         .map((item) => item.studentId)
+         .toSet();
+     final available = students
+-        .where((student) => !activeIds.contains(student.id))
++        .where(
++          (student) => student.isActive && !activeIds.contains(student.id),
++        )
+         .toList();
+ 
+     if (available.isEmpty) {
+diff --git a/lib/screens/subjects/add_subject_screen.dart b/lib/screens/subjects/add_subject_screen.dart
+index 6eed37b..b5e311a 100644
+--- a/lib/screens/subjects/add_subject_screen.dart
++++ b/lib/screens/subjects/add_subject_screen.dart
+@@ -132,8 +132,7 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
+                       keyboardType: TextInputType.number,
+                       ltr: true,
+                       textInputAction: TextInputAction.next,
+-                      validator: (v) =>
+-                          validators.positiveInt(v, 'عدد الساعات'),
++                      validator: validators.creditHours,
+                       forceErrorText: provider.fieldErrors['creditHours'],
+                       onChanged: (_) => provider.clearFieldError('creditHours'),
+                     ),
+diff --git a/lib/services/attendance_service.dart b/lib/services/attendance_service.dart
+index 73e6574..52f9313 100644
+--- a/lib/services/attendance_service.dart
++++ b/lib/services/attendance_service.dart
+@@ -146,6 +146,7 @@ class AttendanceService {
+             await _attendance.update(
+               record.copyWith(
+                 id: old.id,
++                notes: record.notes ?? old.notes, // the roster sends none
+                 recordedBy: _session.user?.id,
+                 recordedAt: DateTime.now().toIso8601String(),
+               ),
+@@ -385,6 +386,9 @@ class AttendanceService {
+     if (lectureSection.lectureStatus == 'cancelled') {
+       throw const ValidationException('لا يمكن تسجيل الحضور لمحاضرة ملغاة');
+     }
++    if (DateTime.parse(lectureSection.startsAt).isAfter(DateTime.now())) {
++      throw const ValidationException('لا يمكن تسجيل الحضور قبل بدء المحاضرة');
++    }
+   }
+ 
+   void _validateFilter(AttendanceFilter filter) {
+diff --git a/lib/services/dashboard_service.dart b/lib/services/dashboard_service.dart
+index e51bedf..c3b0cdb 100644
+--- a/lib/services/dashboard_service.dart
++++ b/lib/services/dashboard_service.dart
+@@ -42,6 +42,10 @@ class DashboardService {
+           ? await _dashboard.findAttendanceTrends(instructorId: instructorId)
+           : const <AttendanceTrendPoint>[];
+ 
++      // Institution-wide totals: everyone who follows statistics, not only
++      // the roles that can edit them.
++      final seesTotals = _session.role != UserRole.instructor;
++
+       return DashboardSnapshot(
+         totalStudents: _session.can(Permission.viewStudents)
+             ? counts['students']
+@@ -49,12 +53,8 @@ class DashboardService {
+         totalInstructors: _session.can(Permission.viewInstructors)
+             ? counts['instructors']
+             : null,
+-        totalSubjects: _session.can(Permission.manageSubjects)
+-            ? counts['subjects']
+-            : null,
+-        totalSections: _session.can(Permission.manageSections)
+-            ? counts['sections']
+-            : null,
++        totalSubjects: seesTotals ? counts['subjects'] : null,
++        totalSections: seesTotals ? counts['sections'] : null,
+         totalLectures: _session.can(Permission.viewLectures)
+             ? counts['lectures']
+             : null,
+diff --git a/lib/services/enrollment_service.dart b/lib/services/enrollment_service.dart
+index 9166de2..3958eb3 100644
+--- a/lib/services/enrollment_service.dart
++++ b/lib/services/enrollment_service.dart
+@@ -1,3 +1,5 @@
++import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
++
+ import '../config/permissions.dart';
+ import '../database/database_helper.dart';
+ import '../database/enrollment_dao.dart';
+@@ -5,6 +7,7 @@ import '../database/section_dao.dart';
+ import '../database/student_dao.dart';
+ import '../errors/app_exception.dart';
+ import '../models/enrollment.dart';
++import '../models/enums.dart';
+ import 'session_context.dart';
+ 
+ /// FR16-FR17: enroll students in a section and show its registered students.
+@@ -43,6 +46,13 @@ class EnrollmentService {
+   }) async {
+     _session.require(Permission.viewAttendance);
+     try {
++      if (_session.role == UserRole.instructor) {
++        final section = await _sections.findById(sectionId);
++        if (section == null) {
++          throw const NotFoundException('الشعبة غير موجودة');
++        }
++        _session.requireOwnSection(section.instructorId);
++      }
+       return await _enrollments.findForSectionRoster(
+         sectionId,
+         includeWithdrawn: includeWithdrawn,
+@@ -56,7 +66,12 @@ class EnrollmentService {
+   Future<List<Enrollment>> forStudent(int studentId) async {
+     _session.require(Permission.viewStudents);
+     try {
+-      return await _enrollments.findForStudent(studentId);
++      return await _enrollments.findForStudent(
++        studentId,
++        instructorId: _session.role == UserRole.instructor
++            ? _session.instructorId ?? -1
++            : null,
++      );
+     } catch (e) {
+       throw DbErrors.translate(e);
+     }
+@@ -86,6 +101,8 @@ class EnrollmentService {
+           throw const NotFoundException('الشعبة غير موجودة');
+         }
+ 
++        await _ensureOneSectionPerSubject(studentId, sectionId, txn);
++
+         final oldEnrollment = await _enrollments.findByStudentAndSection(
+           studentId: studentId,
+           sectionId: sectionId,
+@@ -156,10 +173,31 @@ class EnrollmentService {
+         if (section == null) {
+           throw const NotFoundException('الشعبة غير موجودة');
+         }
++        await _ensureOneSectionPerSubject(
++          current.studentId,
++          current.sectionId,
++          txn,
++        );
+         await _enrollments.restore(enrollmentId, executor: txn);
+       });
+     } catch (e) {
+       throw DbErrors.translate(e);
+     }
+   }
++
++  Future<void> _ensureOneSectionPerSubject(
++    int studentId,
++    int sectionId,
++    DatabaseExecutor txn,
++  ) async {
++    if (await _enrollments.hasSameSubjectEnrollment(
++      studentId: studentId,
++      sectionId: sectionId,
++      executor: txn,
++    )) {
++      throw const ConflictException(
++        'الطالب مسجّل في شعبة أخرى لهذه المادة في الفصل نفسه',
++      );
++    }
++  }
+ }
+diff --git a/lib/services/lecture_service.dart b/lib/services/lecture_service.dart
+index 63694cd..6fa15f6 100644
+--- a/lib/services/lecture_service.dart
++++ b/lib/services/lecture_service.dart
+@@ -1,3 +1,5 @@
++import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
++
+ import '../config/permissions.dart';
+ import '../database/database_helper.dart';
+ import '../database/lecture_dao.dart';
+@@ -113,6 +115,9 @@ class LectureService {
+         throw const NotFoundException('شعبة المحاضرة غير موجودة');
+       }
+       _session.requireOwnSection(section.instructorId);
++      if (_startsInFuture(lecture)) {
++        throw const ValidationException('لا يمكن تسجيل الحضور قبل بدء المحاضرة');
++      }
+       return lecture;
+     } catch (e) {
+       throw DbErrors.translate(e);
+@@ -156,6 +161,7 @@ class LectureService {
+       endTime: endTime.trim(),
+       topic: validators.blankToNull(topic),
+     );
++    _validateTopic(lecture.topic);
+ 
+     try {
+       return await _db.runInTransaction<Lecture>((txn) async {
+@@ -163,8 +169,8 @@ class LectureService {
+         if (section == null) {
+           throw const NotFoundException('الشعبة المحددة غير موجودة');
+         }
+-        _session.requireOwnSection(section.instructorId);
+-        // Overlaps are warned by the UI but do not block creation.
++        _session.requireLectureScope(section.instructorId);
++        await _ensureNoConflict(lecture, section.instructorId, txn);
+         final id = await _lectures.insert(lecture, executor: txn);
+         return (await _lectures.findById(id, executor: txn))!;
+       });
+@@ -212,6 +218,12 @@ class LectureService {
+       status: current.status,
+       createdAt: current.createdAt,
+     );
++    _validateTopic(updated.topic);
++    final timeChanged =
++        current.sectionId != updated.sectionId ||
++        current.lectureDate != updated.lectureDate ||
++        current.startTime != updated.startTime ||
++        current.endTime != updated.endTime;
+ 
+     try {
+       return await _db.runInTransaction<Lecture>((txn) async {
+@@ -219,7 +231,26 @@ class LectureService {
+         if (section == null) {
+           throw const NotFoundException('الشعبة المحددة غير موجودة');
+         }
+-        _session.requireOwnSection(section.instructorId);
++        // The caller must own the section the lecture is in now AND the one it
++        // moves to, otherwise a lecture could be taken from a colleague.
++        final oldSection = await _sections.findById(
++          current.sectionId,
++          executor: txn,
++        );
++        if (oldSection == null) {
++          throw const NotFoundException('شعبة المحاضرة غير موجودة');
++        }
++        _session.requireLectureScope(oldSection.instructorId);
++        _session.requireLectureScope(section.instructorId);
++        if (timeChanged) {
++          if (_startsInFuture(updated) &&
++              await _lectures.hasAttendance(id, executor: txn)) {
++            throw const ValidationException(
++              'لا يمكن نقل محاضرة سُجّل حضورها إلى موعد قادم',
++            );
++          }
++          await _ensureNoConflict(updated, section.instructorId, txn);
++        }
+         await _lectures.update(updated, executor: txn);
+         return (await _lectures.findById(id, executor: txn)) ?? updated;
+       });
+@@ -243,7 +274,7 @@ class LectureService {
+       if (section == null) {
+         throw const NotFoundException('شعبة المحاضرة غير موجودة');
+       }
+-      _session.requireOwnSection(section.instructorId);
++      _session.requireLectureScope(section.instructorId);
+       await _lectures.setStatus(lectureId, Lecture.cancelledStatus);
+     } catch (e) {
+       throw DbErrors.translate(e);
+@@ -261,20 +292,65 @@ class LectureService {
+     if (!current.isCancelled) return;
+ 
+     try {
+-      final section = await _sections.findById(current.sectionId);
+-      if (section == null) {
+-        throw const NotFoundException('شعبة المحاضرة غير موجودة');
+-      }
+-      _session.requireOwnSection(section.instructorId);
+-      final status = await _lectures.hasAttendance(lectureId)
+-          ? Lecture.completedStatus
+-          : Lecture.scheduledStatus;
+-      await _lectures.setStatus(lectureId, status);
++      await _db.runInTransaction<void>((txn) async {
++        final section = await _sections.findById(
++          current.sectionId,
++          executor: txn,
++        );
++        if (section == null) {
++          throw const NotFoundException('شعبة المحاضرة غير موجودة');
++        }
++        _session.requireLectureScope(section.instructorId);
++        // The slot may have been reused while the lecture was cancelled.
++        await _ensureNoConflict(current, section.instructorId, txn);
++        final status = await _lectures.hasAttendance(lectureId, executor: txn)
++            ? Lecture.completedStatus
++            : Lecture.scheduledStatus;
++        await _lectures.setStatus(lectureId, status, executor: txn);
++      });
+     } catch (e) {
+       throw DbErrors.translate(e);
+     }
+   }
+ 
++  /// Rejects a slot that overlaps another lecture of the same section or of
++  /// the same instructor. Back-to-back lectures are allowed.
++  Future<void> _ensureNoConflict(
++    Lecture lecture,
++    int instructorId,
++    DatabaseExecutor txn,
++  ) async {
++    if (await _lectures.hasTimeConflict(
++      sectionId: lecture.sectionId,
++      lectureDate: lecture.lectureDate,
++      startTime: lecture.startTime,
++      endTime: lecture.endTime,
++      excludeLectureId: lecture.id,
++      executor: txn,
++    )) {
++      throw const ConflictException('توجد محاضرة أخرى للشعبة في هذا الوقت');
++    }
++    if (await _lectures.hasInstructorTimeConflict(
++      instructorId: instructorId,
++      lectureDate: lecture.lectureDate,
++      startTime: lecture.startTime,
++      endTime: lecture.endTime,
++      excludeLectureId: lecture.id,
++      executor: txn,
++    )) {
++      throw const ConflictException('المدرّس لديه محاضرة أخرى في هذا الوقت');
++    }
++  }
++
++  bool _startsInFuture(Lecture lecture) => DateTime.parse(
++    '${lecture.lectureDate} ${lecture.startTime}',
++  ).isAfter(DateTime.now());
++
++  void _validateTopic(String? topic) {
++    final error = validators.maxLength(topic, 500, 'موضوع المحاضرة');
++    if (error != null) throw ValidationException(error);
++  }
++
+   /// The logged-in instructor's id, or null for every other role.
+   int? _ownInstructorId() =>
+       _session.role == UserRole.instructor ? _session.instructorId : null;
+diff --git a/lib/services/report_service.dart b/lib/services/report_service.dart
+index d0e653e..b6aa011 100644
+--- a/lib/services/report_service.dart
++++ b/lib/services/report_service.dart
+@@ -71,7 +71,7 @@ class ReportService {
+     final id = _session.instructorId;
+     if (id == null) {
+       throw const PermissionException(
+-        'Instructor account is not linked to an instructor record.',
++        'لا يوجد ارتباط مدرس بالحساب',
+       );
+     }
+     return id;
+@@ -86,7 +86,7 @@ class ReportService {
+       filter.lectureId,
+     ]) {
+       if (id != null && id <= 0) {
+-        throw const ValidationException('Report filter IDs must be positive.');
++        throw const ValidationException('معرّف التصفية غير صالح');
+       }
+     }
+     if (filter.status != null &&
+@@ -96,17 +96,17 @@ class ReportService {
+           'late',
+           'excused',
+         }.contains(filter.status)) {
+-      throw const ValidationException('Unsupported attendance status.');
++      throw const ValidationException('حالة الحضور غير صالحة');
+     }
+     for (final date in [filter.fromDate, filter.toDate]) {
+       if (date != null && !_validDate(date)) {
+-        throw const ValidationException('Report dates must use yyyy-MM-dd.');
++        throw const ValidationException('تاريخ التصفية غير صالح');
+       }
+     }
+     if (filter.fromDate != null &&
+         filter.toDate != null &&
+         filter.fromDate!.compareTo(filter.toDate!) > 0) {
+-      throw const ValidationException('Start date must not be after end date.');
++      throw const ValidationException('تاريخ البداية يجب ألا يكون بعد تاريخ النهاية');
+     }
+   }
+ 
+diff --git a/lib/services/section_service.dart b/lib/services/section_service.dart
+index 23d523f..ee1d60d 100644
+--- a/lib/services/section_service.dart
++++ b/lib/services/section_service.dart
+@@ -6,6 +6,7 @@ import '../database/instructor_dao.dart';
+ import '../database/section_dao.dart';
+ import '../database/subject_dao.dart';
+ import '../errors/app_exception.dart';
++import '../models/enums.dart';
+ import '../models/section.dart';
+ import '../utils/validators.dart' as validators;
+ import '../utils/arabic_text.dart';
+@@ -41,6 +42,21 @@ class SectionService {
+     }
+   }
+ 
++  /// Sections the user may schedule lectures in (needs manageLectures, not
++  /// manageSections, so instructors can use the lecture form).
++  Future<List<Section>> listForLectureForm() async {
++    _session.require(Permission.manageLectures);
++    try {
++      final all = await _sections.findAll();
++      if (_session.role != UserRole.instructor) return all;
++      return all
++          .where((s) => s.instructorId == _session.instructorId)
++          .toList();
++    } catch (e) {
++      throw DbErrors.translate(e);
++    }
++  }
++
+   /// Dashboard (FR36): total number of sections.
+   Future<int> countSections() async {
+     _session.require(Permission.viewDashboard);
+diff --git a/lib/services/session_context.dart b/lib/services/session_context.dart
+index a434244..60f6519 100644
+--- a/lib/services/session_context.dart
++++ b/lib/services/session_context.dart
+@@ -40,7 +40,17 @@ class SessionContext {
+     }
+   }
+ 
+-  /// Admin always passes; an instructor passes only for his own section.
++  /// Who may manage the lectures of a section: admin and registrar for any
++  /// section, an instructor only for his own.
++  void requireLectureScope(int sectionInstructorId) {
++    require(Permission.manageLectures);
++    if (role == UserRole.instructor && _instructorId != sectionInstructorId) {
++      throw const PermissionException('هذه الشعبة ليست من شعبك');
++    }
++  }
++
++  /// Attendance scope. Admin always passes; an instructor only for his own
++  /// section.
+   /// [sectionInstructorId] is sections.instructor_id of the target section.
+   void requireOwnSection(int sectionInstructorId) {
+     if (!isLoggedIn) {
+diff --git a/lib/services/student_service.dart b/lib/services/student_service.dart
+index c849aeb..8918344 100644
+--- a/lib/services/student_service.dart
++++ b/lib/services/student_service.dart
+@@ -24,10 +24,12 @@ class StudentService {
+     String? query,
+   }) async {
+     _session.require(Permission.viewStudents);
++    final instructorId = _ownInstructorId();
+     try {
+       return await _students.search(
+         query ?? '',
+         includeInactive: includeInactive,
++        instructorId: instructorId,
+       );
+     } catch (e) {
+       throw DbErrors.translate(e);
+@@ -36,8 +38,12 @@ class StudentService {
+ 
+   Future<List<StudentEnrollment>> listStudentEnrollments(int studentId) async {
+     _session.require(Permission.viewStudents);
++    final instructorId = _ownInstructorId();
+     try {
+-      return await _students.findEnrollments(studentId);
++      return await _students.findEnrollments(
++        studentId,
++        instructorId: instructorId,
++      );
+     } catch (e) {
+       throw DbErrors.translate(e);
+     }
+@@ -45,12 +51,7 @@ class StudentService {
+ 
+   Future<List<StudentAttendance>> listStudentAttendance(int studentId) async {
+     _session.require(Permission.viewStudents);
+-    final instructorId = _session.role == UserRole.instructor
+-        ? _session.instructorId
+-        : null;
+-    if (_session.role == UserRole.instructor && instructorId == null) {
+-      throw const PermissionException('لا يوجد ارتباط مدرس بالحساب');
+-    }
++    final instructorId = _ownInstructorId();
+     try {
+       return await _students.findAttendance(
+         studentId,
+@@ -61,6 +62,16 @@ class StudentService {
+     }
+   }
+ 
++  /// The instructor's id (to scope queries), or null for other roles.
++  int? _ownInstructorId() {
++    if (_session.role != UserRole.instructor) return null;
++    final id = _session.instructorId;
++    if (id == null) {
++      throw const PermissionException('لا يوجد ارتباط مدرس بالحساب');
++    }
++    return id;
++  }
++
+   Future<Student> createStudent({
+     required String studentNumber,
+     required String fullName,
+diff --git a/lib/services/subject_service.dart b/lib/services/subject_service.dart
+index b07e7f2..f6e84ab 100644
+--- a/lib/services/subject_service.dart
++++ b/lib/services/subject_service.dart
+@@ -60,7 +60,7 @@ class SubjectService {
+       field = error == null ? null : 'subjectName';
+     }
+     if (error == null) {
+-      error = validators.positiveInt(creditHours, 'ساعات المادة');
++      error = validators.creditHours(creditHours);
+       field = error == null ? null : 'creditHours';
+     }
+     if (error == null && department != null) {
+@@ -125,7 +125,7 @@ class SubjectService {
+       field = error == null ? null : 'subjectName';
+     }
+     if (error == null) {
+-      error = validators.positiveInt(creditHours, 'ساعات المادة');
++      error = validators.creditHours(creditHours);
+       field = error == null ? null : 'creditHours';
+     }
+     if (error == null && department != null) {
+diff --git a/lib/services/user_rules.dart b/lib/services/user_rules.dart
+index 1e0f8c5..5609261 100644
+--- a/lib/services/user_rules.dart
++++ b/lib/services/user_rules.dart
+@@ -19,7 +19,7 @@ class UserRules {
+   }
+ 
+   static String? password(String? v) {
+-    if (v == null || v.isEmpty) return 'كلمة المرور مطلوبة';
++    if (v == null || v.trim().isEmpty) return 'كلمة المرور مطلوبة';
+     if (v.length < minPasswordLength) {
+       return 'كلمة المرور $minPasswordLength أحرف على الأقل';
+     }
+diff --git a/lib/utils/validators.dart b/lib/utils/validators.dart
+index ade4604..5f7f64e 100644
+--- a/lib/utils/validators.dart
++++ b/lib/utils/validators.dart
+@@ -78,6 +78,20 @@ String? positiveInt(dynamic value, [String? label]) {
+   return null;
+ }
+ 
++/// Required, 1 to [maxCreditHours].
++String? creditHours(dynamic value) {
++  final error = positiveInt(value, 'ساعات المادة');
++  if (error != null) return error;
++  final hours = value is int
++      ? value
++      : int.parse(normalizeDigits(value.toString().trim()));
++  return hours > maxCreditHours
++      ? 'ساعات المادة يجب ألا تتجاوز $maxCreditHours'
++      : null;
++}
++
++const int maxCreditHours = 12;
++
+ String? yearRange(String? value) {
+   final text = normalizeDigits(value?.trim() ?? '');
+   if (text.isEmpty) return null;
+diff --git a/lib/widgets/app_bar_actions.dart b/lib/widgets/app_bar_actions.dart
+index 7b13615..eaea248 100644
+--- a/lib/widgets/app_bar_actions.dart
++++ b/lib/widgets/app_bar_actions.dart
+@@ -2,7 +2,17 @@ import 'package:flutter/material.dart';
+ import 'package:provider/provider.dart';
+ 
+ import '../config/app_routes.dart';
++import '../providers/attendance_provider.dart';
+ import '../providers/auth_provider.dart';
++import '../providers/dashboard_provider.dart';
++import '../providers/enrollment_provider.dart';
++import '../providers/instructor_provider.dart';
++import '../providers/lecture_provider.dart';
++import '../providers/report_provider.dart';
++import '../providers/section_provider.dart';
++import '../providers/student_provider.dart';
++import '../providers/subject_provider.dart';
++import '../providers/user_provider.dart';
+ import '../utils/app_strings.dart';
+ 
+ /// The two icons every AppBar shows: change password and logout (FR4, FR5).
+@@ -23,7 +33,23 @@ class AppBarActions {
+ 
+   /// Clears the session, then drops the whole navigation stack.
+   static Future<void> logout(BuildContext context) async {
++    // Nullable lookups: a screen test may register only some providers.
++    final resets = <void Function()?>[
++      context.read<UserProvider?>()?.reset,
++      context.read<InstructorProvider?>()?.reset,
++      context.read<StudentProvider?>()?.reset,
++      context.read<SubjectProvider?>()?.reset,
++      context.read<SectionProvider?>()?.reset,
++      context.read<EnrollmentProvider?>()?.reset,
++      context.read<LectureProvider?>()?.reset,
++      context.read<AttendanceProvider?>()?.reset,
++      context.read<ReportProvider?>()?.reset,
++      context.read<DashboardProvider?>()?.reset,
++    ];
+     await context.read<AuthProvider>().logout();
++    for (final reset in resets) {
++      reset?.call();
++    }
+     if (!context.mounted) return;
+     Navigator.of(context)
+         .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+diff --git a/test/integration/instructor_attendance_report_flow_test.dart b/test/integration/instructor_attendance_report_flow_test.dart
+index 7c5dd77..ff32327 100644
+--- a/test/integration/instructor_attendance_report_flow_test.dart
++++ b/test/integration/instructor_attendance_report_flow_test.dart
+@@ -63,13 +63,13 @@ void main() {
+ 
+       context.auth.logout();
+       await context.auth.login(instructor.username, testPassword);
+-      final today = DateTime.now();
++      final yesterday = DateTime.now().subtract(const Duration(days: 1));
+       final lecture = await context.lectures.createLecture(
+         sectionId: section.id!,
+         lectureDate: DateTime(
+-          today.year,
+-          today.month,
+-          today.day,
++          yesterday.year,
++          yesterday.month,
++          yesterday.day,
+         ).toIso8601String().substring(0, 10),
+         startTime: '09:00',
+         endTime: '10:00',
+diff --git a/test/services/dashboard_service_test.dart b/test/services/dashboard_service_test.dart
+index 2558365..ea7fa33 100644
+--- a/test/services/dashboard_service_test.dart
++++ b/test/services/dashboard_service_test.dart
+@@ -263,8 +263,8 @@ void main() {
+     final snapshot = await serviceFor(UserRole.supervisor).loadDashboard();
+     expect(snapshot.totalStudents, 2);
+     expect(snapshot.totalInstructors, 2);
+-    expect(snapshot.totalSubjects, isNull);
+-    expect(snapshot.totalSections, isNull);
++    expect(snapshot.totalSubjects, 2);
++    expect(snapshot.totalSections, 2);
+     expect(snapshot.totalEnrollments, isNull);
+     expect(snapshot.attendance, isNotNull);
+   });
+diff --git a/test/services/permission_validation_test.dart b/test/services/permission_validation_test.dart
+new file mode 100644
+index 0000000..4eff766
+--- /dev/null
++++ b/test/services/permission_validation_test.dart
+@@ -0,0 +1,206 @@
++import 'package:final_project/errors/app_exception.dart';
++import 'package:final_project/models/attendance.dart';
++import 'package:final_project/models/enums.dart';
++import 'package:final_project/utils/date_helpers.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:sqflite_common_ffi/sqflite_ffi.dart';
++
++import '../support/integration_context.dart';
++
++void main() {
++  setUpAll(() {
++    sqfliteFfiInit();
++    databaseFactory = databaseFactoryFfi;
++  });
++
++  late IntegrationContext context;
++  late int own; // section of instructor A
++  late int other; // section of instructor B, same subject
++  late int student;
++  late int stranger; // enrolled nowhere
++
++  String day(int offset) =>
++      DateHelpers.formatDate(DateTime.now().add(Duration(days: offset)));
++
++  Future<void> as(String username) async {
++    context.auth.logout();
++    await context.auth.login(username, testPassword);
++  }
++
++  Future<int> lecture(int section, int offset, String start, String end) async =>
++      (await context.lectures.createLecture(
++        sectionId: section,
++        lectureDate: day(offset),
++        startTime: start,
++        endTime: end,
++      )).id!;
++
++  setUp(() async {
++    context = IntegrationContext();
++    await context.open();
++    await context.createAdmin();
++    await context.login();
++    await context.users.createUser(
++      fullName: 'موظف التسجيل',
++      username: 'registrar',
++      password: testPassword,
++      confirmPassword: testPassword,
++      role: UserRole.registrar,
++    );
++    final subject = await context.subjects.createSubject(
++      subjectCode: 'CS101',
++      subjectName: 'برمجة',
++      creditHours: 3,
++    );
++    Future<int> section(String username, String number) async {
++      final instructor = await context.instructors.createInstructor(
++        fullName: username,
++        username: username,
++        password: testPassword,
++        confirmPassword: testPassword,
++      );
++      return (await context.sections.createSection(
++        subjectId: subject.id!,
++        instructorId: instructor.id,
++        sectionNumber: number,
++        semester: 'الأول',
++        academicYear: testAcademicYear(),
++      )).id!;
++    }
++
++    own = await section('teacher_a', '1');
++    other = await section('teacher_b', '2');
++    student = (await context.students.createStudent(
++      studentNumber: 'S1',
++      fullName: 'طالب مسجل',
++    )).id!;
++    stranger = (await context.students.createStudent(
++      studentNumber: 'S2',
++      fullName: 'طالب آخر',
++    )).id!;
++    await context.enrollments.enrollStudent(
++      studentId: student,
++      sectionId: own,
++    );
++  });
++  tearDown(() => context.dispose());
++
++  test('registrar can create and cancel lectures', () async {
++    await as('registrar');
++    final id = await lecture(own, 1, '09:00', '10:00');
++    await context.lectures.cancelLecture(id);
++  });
++
++  test('instructor gets only own sections for the lecture form', () async {
++    await as('teacher_a');
++    final sections = await context.sections.listForLectureForm();
++    expect(sections.map((s) => s.id).toList(), [own]);
++  });
++
++  test('instructor cannot take over another instructor lecture', () async {
++    final id = await lecture(other, 1, '09:00', '10:00');
++    await as('teacher_a');
++    await expectLater(
++      context.lectures.updateLecture(
++        id: id,
++        sectionId: own,
++        lectureDate: day(1),
++        startTime: '09:00',
++        endTime: '10:00',
++      ),
++      throwsA(isA<PermissionException>()),
++    );
++  });
++
++  test('overlap is rejected, back-to-back is accepted', () async {
++    await lecture(own, 1, '09:00', '10:00');
++    await lecture(own, 1, '10:00', '11:00');
++    await expectLater(
++      lecture(own, 1, '09:30', '10:30'),
++      throwsA(isA<ConflictException>()),
++    );
++  });
++
++  test('cancelled lecture cannot be restored into a used slot', () async {
++    final first = await lecture(own, 1, '09:00', '10:00');
++    await context.lectures.cancelLecture(first);
++    await lecture(own, 1, '09:00', '10:00');
++    await expectLater(
++      context.lectures.restoreLecture(first),
++      throwsA(isA<ConflictException>()),
++    );
++  });
++
++  test('no attendance before the lecture starts', () async {
++    final id = await lecture(own, 1, '09:00', '10:00');
++    await as('teacher_a');
++    await expectLater(
++      context.attendance.getEnrolledStudentsForLecture(id),
++      throwsA(isA<ValidationException>()),
++    );
++  });
++
++  test('saving the roster again keeps notes', () async {
++    final id = await lecture(own, -1, '09:00', '10:00');
++    await as('teacher_a');
++    Attendance row(String status, [String? notes]) => Attendance(
++      lectureId: id,
++      studentId: student,
++      attendanceStatus: status,
++      notes: notes,
++    );
++    await context.attendance.saveLectureAttendance([row('late', 'ازدحام')]);
++    await context.attendance.saveLectureAttendance([row('present')]);
++    final saved = await context.attendance.getAttendanceByLecture(id);
++    expect(saved.single.notes, 'ازدحام');
++  });
++
++  test('instructor sees only own students', () async {
++    await as('teacher_a');
++    final list = await context.students.listStudents();
++    expect(list.map((s) => s.id).toList(), [student]);
++    expect(await context.students.listStudentEnrollments(stranger), isEmpty);
++    await expectLater(
++      context.enrollments.forSection(other),
++      throwsA(isA<PermissionException>()),
++    );
++  });
++
++  test('one section per subject per semester', () async {
++    await expectLater(
++      context.enrollments.enrollStudent(studentId: student, sectionId: other),
++      throwsA(isA<ConflictException>()),
++    );
++  });
++
++  test('limits: credit hours, blank password, topic length', () async {
++    await expectLater(
++      context.subjects.createSubject(
++        subjectCode: 'CS999',
++        subjectName: 'مادة',
++        creditHours: 13,
++      ),
++      throwsA(isA<ValidationException>()),
++    );
++    await expectLater(
++      context.users.createUser(
++        fullName: 'مستخدم',
++        username: 'blank',
++        password: '      ',
++        confirmPassword: '      ',
++        role: UserRole.supervisor,
++      ),
++      throwsA(isA<ValidationException>()),
++    );
++    await expectLater(
++      context.lectures.createLecture(
++        sectionId: own,
++        lectureDate: day(1),
++        startTime: '09:00',
++        endTime: '10:00',
++        topic: 'x' * 501,
++      ),
++      throwsA(isA<ValidationException>()),
++    );
++  });
++}

@@ -10,7 +10,10 @@ void main() {
     final date = DateTime(2026, 12, 27);
     final month = DateTime(2026, 12);
 
-    expect(formatArabicDate('2026-12-27'), DateFormat.yMMMMd('ar').format(date));
+    expect(
+      formatArabicDate('2026-12-27'),
+      DateFormat.yMMMMd('ar').format(date),
+    );
     expect(formatArabicMonth('2026-12'), DateFormat.yMMMM('ar').format(month));
     expect(formatArabicDate('2026-12-27'), isNot('2026-12-27'));
     expect(formatArabicMonth('2026-12'), isNot('2026-12'));
@@ -18,9 +21,9 @@ void main() {
 
   test('formats Arabic date and time', () {
     const timestamp = '2026-12-27T14:35:00';
-    final expected = DateFormat.yMMMd('ar')
-        .add_Hm()
-        .format(DateTime.parse(timestamp));
+    final expected = DateFormat.yMMMd(
+      'ar',
+    ).add_Hm().format(DateTime.parse(timestamp));
 
     expect(formatArabicDateTime(timestamp), expected);
     expect(formatArabicDateTime(timestamp), isNot(timestamp));

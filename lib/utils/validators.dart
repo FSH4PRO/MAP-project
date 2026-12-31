@@ -78,6 +78,20 @@ String? positiveInt(dynamic value, [String? label]) {
   return null;
 }
 
+/// Required, 1 to [maxCreditHours].
+String? creditHours(dynamic value) {
+  final error = positiveInt(value, 'ساعات المادة');
+  if (error != null) return error;
+  final hours = value is int
+      ? value
+      : int.parse(normalizeDigits(value.toString().trim()));
+  return hours > maxCreditHours
+      ? 'ساعات المادة يجب ألا تتجاوز $maxCreditHours'
+      : null;
+}
+
+const int maxCreditHours = 12;
+
 String? yearRange(String? value) {
   final text = normalizeDigits(value?.trim() ?? '');
   if (text.isEmpty) return null;

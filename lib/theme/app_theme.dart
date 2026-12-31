@@ -11,32 +11,33 @@ class AppTheme {
   static const double radiusLarge = 20;
 
   static ThemeData get light {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.ink,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: AppColors.ink,
-      onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFE2EAF2),
-      onPrimaryContainer: AppColors.inkDark,
-      secondary: AppColors.teal,
-      onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFDCEFEB),
-      onSecondaryContainer: const Color(0xFF124A44),
-      tertiary: AppColors.info,
-      onTertiary: Colors.white,
-      surface: AppColors.surface,
-      onSurface: AppColors.textPrimary,
-      onSurfaceVariant: AppColors.textSecondary,
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: AppColors.background,
-      surfaceContainer: AppColors.surfaceAlt,
-      outline: AppColors.outlineStrong,
-      outlineVariant: AppColors.outline,
-      error: AppColors.danger,
-      onError: Colors.white,
-      surfaceTint: Colors.transparent,
-    );
+    final colorScheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.ink,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: AppColors.ink,
+          onPrimary: Colors.white,
+          primaryContainer: const Color(0xFFE2EAF2),
+          onPrimaryContainer: AppColors.inkDark,
+          secondary: AppColors.teal,
+          onSecondary: Colors.white,
+          secondaryContainer: const Color(0xFFDCEFEB),
+          onSecondaryContainer: const Color(0xFF124A44),
+          tertiary: AppColors.info,
+          onTertiary: Colors.white,
+          surface: AppColors.surface,
+          onSurface: AppColors.textPrimary,
+          onSurfaceVariant: AppColors.textSecondary,
+          surfaceContainerLowest: Colors.white,
+          surfaceContainerLow: AppColors.background,
+          surfaceContainer: AppColors.surfaceAlt,
+          outline: AppColors.outlineStrong,
+          outlineVariant: AppColors.outline,
+          error: AppColors.danger,
+          onError: Colors.white,
+          surfaceTint: Colors.transparent,
+        );
 
     final baseTheme = ThemeData(
       useMaterial3: true,
@@ -104,10 +105,7 @@ class AppTheme {
           ),
         );
 
-    OutlineInputBorder inputBorder(
-      Color color, {
-      double width = 1,
-    }) {
+    OutlineInputBorder inputBorder(Color color, {double width = 1}) {
       return OutlineInputBorder(
         borderRadius: BorderRadius.circular(radiusMedium),
         borderSide: BorderSide(color: color, width: width),
@@ -152,10 +150,7 @@ class AppTheme {
       listTileTheme: ListTileThemeData(
         iconColor: AppColors.ink,
         textColor: AppColors.textPrimary,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 5,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         minVerticalPadding: 8,
         titleTextStyle: const TextStyle(
           fontFamily: fontFamily,
@@ -344,9 +339,7 @@ class AppTheme {
         }),
         checkColor: WidgetStateProperty.all(Colors.white),
         side: const BorderSide(color: AppColors.outlineStrong),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(5),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       ),
       radioTheme: RadioThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {

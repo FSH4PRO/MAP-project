@@ -33,11 +33,11 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final ok = await context.read<AuthProvider>().createFirstAdmin(
-          fullName: _fullName.text,
-          username: _username.text,
-          password: _password.text,
-          confirmPassword: _confirm.text,
-        );
+      fullName: _fullName.text,
+      username: _username.text,
+      password: _password.text,
+      confirmPassword: _confirm.text,
+    );
     if (!mounted || !ok) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم إنشاء حساب المدير، سجّل الدخول')),
@@ -62,8 +62,10 @@ class _FirstRunSetupScreenState extends State<FirstRunSetupScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('أنشئ حساب مدير النظام الأول',
-                        style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      'أنشئ حساب مدير النظام الأول',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 24),
                     TextFormField(
                       controller: _fullName,

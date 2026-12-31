@@ -23,9 +23,9 @@ import 'package:provider/provider.dart';
 void main() {
   setUpAll(initializeArabicDateFormatting);
 
-  testWidgets('subject selection filters history and combines with student search', (
-    tester,
-  ) async {
+  testWidgets(
+    'subject selection filters history and combines with student search',
+    (tester) async {
       final service = _HistoryAttendanceService();
       final database = DatabaseHelper.forTesting();
       final session = SessionContext();
@@ -43,8 +43,12 @@ void main() {
             ChangeNotifierProvider<AttendanceProvider>.value(
               value: attendanceProvider,
             ),
-          ChangeNotifierProvider<LectureProvider>.value(value: lectureProvider),
-          ChangeNotifierProvider<StudentProvider>.value(value: studentProvider),
+            ChangeNotifierProvider<LectureProvider>.value(
+              value: lectureProvider,
+            ),
+            ChangeNotifierProvider<StudentProvider>.value(
+              value: studentProvider,
+            ),
           ],
           child: const MaterialApp(home: AttendanceHistoryScreen()),
         ),
@@ -68,9 +72,11 @@ void main() {
       expect(service.filters.last.subjectId, 11);
       expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
       expect(
-      tester.widget<DropdownButtonFormField<int?>>(
-        find.byKey(const ValueKey('attendance-history-subject-filter')),
-      ).initialValue,
+        tester
+            .widget<DropdownButtonFormField<int?>>(
+              find.byKey(const ValueKey('attendance-history-subject-filter')),
+            )
+            .initialValue,
         11,
       );
       await tester.tap(find.text(AppStrings.filters));
@@ -129,7 +135,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
+        tester
+            .widget<DropdownButtonFormField<int?>>(lectureDropdown)
+            .initialValue,
         202,
       );
       await tester.tap(subjectDropdown);
@@ -138,7 +146,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(lectureProvider.lectures.map((lecture) => lecture.id), [101, 303]);
       expect(
-      tester.widget<DropdownButtonFormField<int?>>(lectureDropdown).initialValue,
+        tester
+            .widget<DropdownButtonFormField<int?>>(lectureDropdown)
+            .initialValue,
         isNull,
       );
       expect(find.text('Student One'), findsOneWidget);
@@ -160,6 +170,12 @@ void main() {
       await tester.tap(fromDateButton);
       await tester.pumpAndSettle();
       expect(find.byType(DatePickerDialog), findsOneWidget);
+      // The picker opens on the current month; on its last day, tomorrow is
+      // on the next page.
+      if (tomorrow.month != DateTime.now().month) {
+        await tester.tap(find.byTooltip('Next month'));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('${tomorrow.day}').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -217,14 +233,12 @@ Finder _lectureDropdown() => find.byWidgetPredicate(
       widget.key.toString().contains('attendance-history-lecture-filter'),
 );
 
-int? _selectedLectureId(WidgetTester tester) =>
-    tester
+int? _selectedLectureId(WidgetTester tester) => tester
     .widget<DropdownButtonFormField<int?>>(_lectureDropdown())
     .initialValue;
 
 class _HistoryAttendanceService extends AttendanceService {
-  _HistoryAttendanceService()
-    : this._(DatabaseHelper.forTesting());
+  _HistoryAttendanceService() : this._(DatabaseHelper.forTesting());
 
   _HistoryAttendanceService._(DatabaseHelper database)
     : super(
@@ -243,18 +257,8 @@ class _HistoryAttendanceService extends AttendanceService {
       studentId: 1,
       attendanceStatus: 'present',
     ),
-    Attendance(
-      id: 2,
-      lectureId: 101,
-      studentId: 2,
-      attendanceStatus: 'absent',
-    ),
-    Attendance(
-      id: 3,
-      lectureId: 202,
-      studentId: 1,
-      attendanceStatus: 'late',
-    ),
+    Attendance(id: 2, lectureId: 101, studentId: 2, attendanceStatus: 'absent'),
+    Attendance(id: 3, lectureId: 202, studentId: 1, attendanceStatus: 'late'),
   ];
 
   @override
@@ -386,11 +390,7 @@ String _dateOnly(DateTime date) =>
 
 class _HistoryStudentService extends StudentService {
   _HistoryStudentService(DatabaseHelper database, SessionContext session)
-    : super(
-        studentDao: StudentDao(database),
-        db: database,
-        session: session,
-      );
+    : super(studentDao: StudentDao(database), db: database, session: session);
 
   @override
   Future<List<Student>> listStudents({

@@ -63,13 +63,13 @@ void main() {
 
       context.auth.logout();
       await context.auth.login(instructor.username, testPassword);
-      final today = DateTime.now();
+      final yesterday = DateTime.now().subtract(const Duration(days: 1));
       final lecture = await context.lectures.createLecture(
         sectionId: section.id!,
         lectureDate: DateTime(
-          today.year,
-          today.month,
-          today.day,
+          yesterday.year,
+          yesterday.month,
+          yesterday.day,
         ).toIso8601String().substring(0, 10),
         startTime: '09:00',
         endTime: '10:00',

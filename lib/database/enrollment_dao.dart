@@ -50,6 +50,7 @@ class EnrollmentDao {
 
   Future<List<Enrollment>> findForStudent(
     int studentId, {
+    int? instructorId,
     DatabaseExecutor? executor,
   }) async {
     final db = await _db(executor);
@@ -61,9 +62,10 @@ class EnrollmentDao {
       FROM enrollments e
       JOIN students st ON st.id = e.student_id
       WHERE e.student_id = ?
+        ${instructorId == null ? '' : 'AND e.section_id IN (SELECT id FROM sections WHERE instructor_id = ?)'}
       ORDER BY e.enrolled_at DESC, e.id DESC
       ''',
-      [studentId],
+      [studentId, ?instructorId],
     );
     return rows.map(Enrollment.fromMap).toList();
   }
@@ -87,6 +89,31 @@ class EnrollmentDao {
       limit: 1,
     );
     return rows.isEmpty ? null : Enrollment.fromMap(rows.first);
+  }
+
+  /// True when the student is already active in ANOTHER section of the same
+  /// subject in the same semester and year as [sectionId].
+  Future<bool> hasSameSubjectEnrollment({
+    required int studentId,
+    required int sectionId,
+    DatabaseExecutor? executor,
+  }) async {
+    final db = await _db(executor);
+    final rows = await db.rawQuery(
+      '''
+      SELECT 1
+      FROM sections target
+      JOIN sections other ON other.subject_id = target.subject_id
+        AND other.semester = target.semester
+        AND other.academic_year = target.academic_year
+        AND other.id <> target.id
+      JOIN enrollments e ON e.section_id = other.id
+      WHERE target.id = ? AND e.student_id = ? AND e.status = 'active'
+      LIMIT 1
+      ''',
+      [sectionId, studentId],
+    );
+    return rows.isNotEmpty;
   }
 
   Future<int> insert(

@@ -45,8 +45,21 @@ class DashboardDao {
         (SELECT COUNT(*) FROM sections) AS sections
       ''');
     final values = rows.single;
+    var students = values['students'] as int? ?? 0;
+    if (instructorId != null) {
+      final own = await db.rawQuery(
+        '''
+        SELECT COUNT(DISTINCT e.student_id) AS total
+        FROM enrollments e
+        JOIN sections sec ON sec.id = e.section_id
+        WHERE sec.instructor_id = ?
+        ''',
+        [instructorId],
+      );
+      students = own.single['total'] as int? ?? 0;
+    }
     return {
-      'students': values['students'] as int? ?? 0,
+      'students': students,
       'instructors': values['instructors'] as int? ?? 0,
       'subjects': values['subjects'] as int? ?? 0,
       'sections': values['sections'] as int? ?? 0,
@@ -60,16 +73,13 @@ class DashboardDao {
   Future<int> countAttendanceRecords({int? instructorId}) async {
     final db = await _db;
     final scope = instructorId == null ? '' : 'AND sec.instructor_id = ?';
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT COUNT(*) AS total
       FROM attendance a
       JOIN lectures l ON l.id = a.lecture_id
       JOIN sections sec ON sec.id = l.section_id
       WHERE 1 = 1 $scope
-      ''',
-      instructorId == null ? const [] : [instructorId],
-    );
+      ''', instructorId == null ? const [] : [instructorId]);
     return rows.single['total'] as int? ?? 0;
   }
 

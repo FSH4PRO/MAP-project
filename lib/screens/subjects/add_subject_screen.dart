@@ -132,8 +132,7 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
                       keyboardType: TextInputType.number,
                       ltr: true,
                       textInputAction: TextInputAction.next,
-                      validator: (v) =>
-                          validators.positiveInt(v, 'عدد الساعات'),
+                      validator: validators.creditHours,
                       forceErrorText: provider.fieldErrors['creditHours'],
                       onChanged: (_) => provider.clearFieldError('creditHours'),
                     ),

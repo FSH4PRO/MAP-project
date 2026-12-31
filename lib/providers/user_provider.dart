@@ -26,6 +26,13 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _users = const [];
+    _error = null;
+  }
+
   Future<void> load() async {
     _loading = true;
     _error = null;

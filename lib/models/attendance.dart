@@ -106,9 +106,8 @@ class AttendanceStatistics {
   final int excused;
   final int attendedSessions;
 
-  double get attendanceRate => expectedSessions == 0
-      ? 0
-      : attendedSessions / expectedSessions;
+  double get attendanceRate =>
+      expectedSessions == 0 ? 0 : attendedSessions / expectedSessions;
 
   factory AttendanceStatistics.fromMap(Map<String, Object?> map) =>
       AttendanceStatistics(

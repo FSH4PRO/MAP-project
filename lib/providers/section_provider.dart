@@ -25,6 +25,13 @@ class SectionProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets the previous user's data (called on logout). Silent on
+  /// purpose: the next screen reloads and notifies.
+  void reset() {
+    _sections = const [];
+    _error = null;
+  }
+
   Future<void> load({String? query}) async {
     _loading = true;
     _error = null;
@@ -39,22 +46,36 @@ class SectionProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> loadForLectureForm() async {
+    _sections = const [];
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _sections = await _service.listForLectureForm();
+    } catch (e) {
+      _error = userMessage(e);
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> create({
     required int subjectId,
     required int instructorId,
     required String sectionNumber,
     required String semester,
     required String academicYear,
-  }) =>
-      _run(
-        () => _service.createSection(
-          subjectId: subjectId,
-          instructorId: instructorId,
-          sectionNumber: sectionNumber,
-          semester: semester,
-          academicYear: academicYear,
-        ),
-      );
+  }) => _run(
+    () => _service.createSection(
+      subjectId: subjectId,
+      instructorId: instructorId,
+      sectionNumber: sectionNumber,
+      semester: semester,
+      academicYear: academicYear,
+    ),
+  );
 
   Future<bool> update({
     required int id,
@@ -63,17 +84,16 @@ class SectionProvider extends ChangeNotifier {
     required String sectionNumber,
     required String semester,
     required String academicYear,
-  }) =>
-      _run(
-        () => _service.updateSection(
-          id: id,
-          subjectId: subjectId,
-          instructorId: instructorId,
-          sectionNumber: sectionNumber,
-          semester: semester,
-          academicYear: academicYear,
-        ),
-      );
+  }) => _run(
+    () => _service.updateSection(
+      id: id,
+      subjectId: subjectId,
+      instructorId: instructorId,
+      sectionNumber: sectionNumber,
+      semester: semester,
+      academicYear: academicYear,
+    ),
+  );
 
   Future<bool> delete(int sectionId) =>
       _run(() => _service.deleteSection(sectionId));

@@ -9,11 +9,11 @@ enum UserRole {
   String get dbValue => name;
 
   String get arabicLabel => switch (this) {
-        UserRole.admin => 'مدير النظام',
-        UserRole.registrar => 'شؤون الطلاب',
-        UserRole.instructor => 'مدرّس',
-        UserRole.supervisor => 'مشرف',
-      };
+    UserRole.admin => 'مدير النظام',
+    UserRole.registrar => 'شؤون الطلاب',
+    UserRole.instructor => 'مدرّس',
+    UserRole.supervisor => 'مشرف',
+  };
 
   static UserRole fromDb(String value) {
     for (final role in values) {
